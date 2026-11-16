@@ -1,0 +1,35 @@
+{
+    "leftController": 
+    {
+        "stickUp": "driveForward",
+        "stickDown": "driveBackward",
+        "stickLeft": "driveLeft",
+        "stickRight": "driveRight",
+        "up": "sound",
+        "down": "volume",
+        "left": "mute",
+        "right": "balance",
+        "X_Button": "X",
+        "O_Button": "O",
+        "L1": "L1",
+        "L2": "L2",
+        "L3": "L3",
+        "power": ""
+    },
+    "rightController": {
+        "stickUp": "",
+        "stickDown": "",
+        "stickLeft": "domeLeft",
+        "stickRight": "domeRight",
+        "up": "",
+        "down": "",
+        "left": "",
+        "right": "",
+        "X_Button": "",
+        "O_Button": "",
+        "L1": "",
+        "L2": "",
+        "L3": "",
+        "power": ""
+    }
+}

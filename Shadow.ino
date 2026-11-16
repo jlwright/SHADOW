@@ -588,9 +588,11 @@ void flushAndroidTerminal() {
 }
 
 #pragma region ControllerFunctions
+
 // =======================================================================================
 // //////////////////////////Process PS3 Controller Fault Detection///////////////////////
 // =======================================================================================
+
 boolean readUSB() {
   // The more devices we have connected to the USB or BlueTooth, the more often Usb.Task need to be called to eliminate latency.
   Usb.Task();
@@ -819,6 +821,7 @@ boolean criticalFaultDetect(PS3BT* myPS3, int controllerNumber) {
 // =======================================================================================
 // //////////////////////////END of PS3 Controller Fault Detection////////////////////////
 // =======================================================================================
+
 #pragma endregion
 
 #pragma region R/CFunctions
@@ -952,10 +955,12 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
 #pragma endregion
 
 #pragma region DriveFunctions
+
 // =======================================================================================
 // //////////////////////////Drive Functions//////////////////////////////////////////////
 // =======================================================================================
 // quick function to stop the feet depending on which drive system we're using...
+
 void stopFeet() {
   #if FOOT_CONTROLLER == 3
     footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
@@ -1080,9 +1085,11 @@ void footMotorDrive() {
     ps3FootMotorDrive(PS3Nav);
   }
 }  
+
 // =======================================================================================
 // //////////////////////////END: Drive Functions/////////////////////////////////////////
 // =======================================================================================
+
 #pragma endregion
 
 #pragma region DomeFunctions
@@ -1409,9 +1416,11 @@ void automateDome() {
 #pragma endregion
 
 #pragma region SettingsFunctions
+
 // =======================================================================================
 // //////////////////////////Settings Functions///////////////////////////////////////////
 // =======================================================================================
+
 void ps3ToggleSettings(PS3BT* myPS3, int controllerNumber) {
   if (myPS3->getButtonPress(PS) && myPS3->getButtonClick(L3)) {
     //Quick Shutdown of PS3 Controller
@@ -1512,9 +1521,11 @@ void toggleSettings() {
     ps3ToggleSettings(PS3Nav2, 2);
    }
 }  
+
 // =======================================================================================
 // //////////////////////////END: Settings Functions//////////////////////////////////////
 // =======================================================================================
+
 #pragma endregion
 
 #pragma region UtilityArmFunctions
