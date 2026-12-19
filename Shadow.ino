@@ -1,216 +1,116 @@
-// =======================================================================================
-//                 SHADOW :  Small Handheld Arduino Droid Operating Wand
-// =======================================================================================
-//                          Last Revised Date: 4/15/19
-//                             Written By: KnightShade
-//                        Inspired by the PADAWAN by danf
-//                      Bug Fixes from BlackSnake and vint43
-//	       Contributions for PWM Motor Controllers by JoyMonkey/Paul Murphy
-//                            With credit to Brad/BHD
-// =======================================================================================
-//
-//         This program is free software: you can redistribute it and/or modify it .
-//         This program is distributed in the hope that it will be useful,
-//         but WITHOUT ANY WARRANTY; without even the implied warranty of
-//         MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-//
-// =======================================================================================
-//   Note: You will need a Arduino Mega 1280/2560 to run this sketch,
-//   as a normal Arduino (Uno, Duemilanove etc.) doesn't have enough SRAM and FLASH
-//
-//   This is written to be a UNIVERSAL Sketch - supporting multiple controller options
-//      - Single PS3 Move Navigation
-//      - Pair of PS3 Move Navigation
-//      - Android Phone (Limited Controls)
-//      Future Planned Enhancements:
-//      - XBox 360 Controller  (Why not, these also uses the USB Host Shield)
-//      - PS3 Dual Shock Controller
-//      - PS4 Dual Shock Controller
-//
-//   PS3 Bluetooth library - developed by Kristian Lauszus (kristianl@tkjelectronics.com)
-//   For more information visit my blog: http://blog.tkjelectronics.dk/ or
-//
-//   Holoprojector Support:
-//      Legacy Holoprojector Support:  was based on Padawan, using a second Arduino (Teeces)
-//          This used a Padawan Dome sketch that was loaded to the Teeces Logics.
-//          It leveraged the EasyTransfer libraries by Bill Porter
-//          Legacy support will likely be deprecated and removed in time
-//      Long Term Holoprojector Support:
-//          SHADOW control will be isolated from particular logic hardware.
-//          We will migrate to I2C dome commands with PWM support:
-//          Holoprojector Servos and LEDs will be driven by:  
-//            http://www.adafruit.com/product/815
-//            This can drive 6 servos, and 3 LEDs.  PWM will allow for LED brightness "flicker"
-//  
-//   Cytron SmartDriveDuo-30 (Foot Drive):
-//      For PWM_PWM mode, set Cytron Dip Switches: 10110100
-//      For Serial Simplified mode, set Cytron Dip Switches: 11011100 (115200 baud rate)
-//          Input Mode
-//            SW1-SW3       110 - SERIAL SIMPLIFIED MODE
-//
-//          UART Baudrate
-//            SW4-SW6       000 - 1200
-//                          001 - 2400
-//                          010 - 4800
-//                          011 - 9600
-//                          100 - 19200
-//                          101 - 38400
-//                          110 - 57600
-//                          111 - 115200
-//
-//   SyRen 10 Dome Drive:
-//         For SyRen packetized Serial Set Switches: 1, 2 and 4 Down, All Others Up
-//         NOTE:  Support for SyRen Simple Serial has been removed, due to problems.
-//         Please contact DimensionEngineering to get an RMA to flash your firmware
-//         Some place a 10K ohm resistor between S1 & GND on the SyRen 10 itself
-//
-//   Sound Hardware:
-//         200W Bluetooth 5.0 Amplifier Board TPA3116D2 100W+100W Stereo Dual Channel Amp Board
-//         DIYables MP3 Player Module for Arduino, ESP32, ESP8266, Raspberry Pi
-//
-//   Serial Communication, using Mega ADK:
-//         Serial0 pins  0 (RX) and  1 (TX) - Debugging
-//         Serial1 pins 19 (RX) and 18 (TX) - Sound
-//         Serial2 pins 17 (RX) and 16 (TX) - SyRen
-//         Serial3 pins 15 (RX) and 14 (TX) - Communication to dome
-//
-// =======================================================================================
+// ╔═════════════════════════════════════════════════════════════════════════════════════╗
+// ║         _______. __    __       ___       _______    ______   ____    __    ____    ║
+// ║        /       ||  |  |  |     /   \     |       \  /  __  \  \   \  /  \  /   /    ║
+// ║       |   (----`|  |__|  |    /  ^  \    |  .--.  ||  |  |  |  \   \/    \/   /     ║
+// ║        \   \    |   __   |   /  /_\  \   |  |  |  ||  |  |  |   \            /      ║
+// ║    .----)   |   |  |  |  |  /  _____  \  |  '--'  ||  `--'  |    \    /\    /       ║
+// ║    |_______/    |__|  |__| /__/     \__\ |_______/  \______/      \__/  \__/        ║
+// ║                                                                                     ║
+// ║                     Small Handheld Arduino Droid Operating Wand                     ║
+// ╚═════════════════════════════════════════════════════════════════════════════════════╝
 
+// =======================================================================================
+// ///////////////////////// Libraries ///////////////////////////////////////////////////
+// =======================================================================================
 #pragma region Libraries
-// ---------------------------------------------------------------------------------------
-//                          Libraries
-// ---------------------------------------------------------------------------------------
+
 #define ARDUINO 101 //setting ARDUINO to get rid of WProgram.h errors
 #include <PS3BT.h>
 #include <Arduino.h>
 #include <SPP.h>
 #include <usbhub.h>
+#include <SoftwareSerial.h>
+#include <HardwareSerial.h>
+#include <USBAPI.h>
 #include <Sabertooth.h>
 #include <SyRenSimplified.h>
 #include <CytronMotorDriver.h>
 #include <Servo.h>
-// #include <LedControl.h>
+#include <Wire.h>
 #include <Adafruit_NeoPixel.h>
+#include <Adafruit_PWMServoDriver.h>
 // #include <DomeCommandEnums.h>
+//#include <Servos.h>  //Attempted to use the "SlowServo library from BHD.... had issues
+
 // Satisfy IDE, which only needs to see the include statment in the ino.
 #ifdef dobogusinclude
   #include <spi4teensy3.h>
 #endif
 
-// #ifdef DOME_SERIAL_TEECES
-//   #include <EasyTransfer.h>
-// #endif
-// #ifdef DOME_I2C_TEECES    
-//   #include <EasyTransferI2C.h>
-// #endif
-//#ifdef DOME_I2C_ADAFRUIT    
-  #include <Wire.h>
-  #include <Adafruit_PWMServoDriver.h>
-  //#include <Servos.h>  //Attempted to use the "SlowServo library from BHD.... had issues
-//#endif
-
-//This is the traditional sound controler that has been used with PADAWAN
-// #ifdef SOUND_MP3TRIGGER
-//   #include <MP3Trigger.h>
-//   MP3Trigger trigger;
-// #endif
-//
-// //Custom written Libraryy for the old CFSoundIII to emulate 12 button remote
-// //CFSoundIII needs a supporting CFSOUND.BAS version running on the CFSoundIII 
-// #ifdef SOUND_CFSOUNDIII
-//   #include <CFSoundIII.h>
-//   CFSoundIII cfSound;
-// #endif
-#include <SoftwareSerial.h>
-#include <HardwareSerial.h>
-#include <USBAPI.h>
-
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Settings ////////////////////////////////////////////////////
+// =======================================================================================
 #pragma region Settings
-// ---------------------------------------------------------------------------------------
-//                          Drive Controller Settings
-// ---------------------------------------------------------------------------------------
-int motorControllerBaudRate = 9600; // Set the baud rate for the Syren motor controller
-                                    // for packetized options are: 2400, 9600, 19200 and 38400
-                                    
-#define SYREN_ADDR 129      // Serial Address for Dome Syren
-// #define SABERTOOTH_ADDR 128      // Serial Address for Foot Sabertooth
-
+// =======================================================================================
+// ///////////////////////// Motor Controller Settings ///////////////////////////////////
+// =======================================================================================
+#define SYREN_ADDR 129     // Serial Address for Dome Syren
 #define SteeringFactor 100 //used for steering system speed, higher is faster
+#define PIN_FOOT_MOTOR_LEFT_IN1 6
+#define PIN_FOOT_MOTOR_LEFT_AN1 3
+#define PIN_FOOT_MOTOR_RIGHT_IN2 5
+#define PIN_FOOT_MOTOR_RIGHT_AN2 2
+#define MOTOR_CONTROLLER_BAUD_RATE 9600 // Set the baud rate for the Syren motor controller
+                                    // for packetized options are: 2400, 9600, 19200 and 38400
 
-// R/C Mode settings...
-// #define leftFootPin 44    //connect this pin to motor controller for left foot (R/C mode)
-// #define rightFootPin 45   //connect this pin to motor controller for right foot (R/C mode)
-// #define leftDirection 1   //change this if your motor is spinning the wrong way
-// #define rightDirection 0  //change this if your motor is spinning the wrong way  
+// =======================================================================================
+// ///////////////////////// Sound Settings //////////////////////////////////////////////
+// =======================================================================================
+#define CMD_PLAY_NEXT 0x01
+#define CMD_PLAY_PREV 0x02
+#define CMD_PLAY_W_INDEX 0x03
+#define CMD_SET_VOLUME 0x06
+#define CMD_SEL_DEV 0x09
+#define CMD_PLAY_W_VOL 0x22
+#define CMD_PLAY 0x0D
+#define CMD_PAUSE 0x0E
+#define CMD_SINGLE_CYCLE 0x19
+#define CMD_STOP 0x16
 
-// ---------------------------------------------------------------------------------------
-//                          Sound Settings
-// ---------------------------------------------------------------------------------------
-//Uncomment one line based on your sound system
-// #define SOUND_CFSOUNDIII     //Original system tested with SHADOW
-// #define SOUND_MP3TRIGGER   //Code Tested by Dave C. and Marty M.
-//#define SOUND_ROGUE_RMP3   //Support coming soon
-//#define SOUND_RASBERRYPI   //Support coming soon
-#define DIYABLES_MP3_PLAYER
-// #define EXTRA_SOUNDS
+#define DEV_TF 0x02
+#define SINGLE_CYCLE_ON 0x00
+#define SINGLE_CYCLE_OFF 0x01
 
-#ifdef DIYABLES_MP3_PLAYER
-  #define CMD_PLAY_NEXT 0x01
-  #define CMD_PLAY_PREV 0x02
-  #define CMD_PLAY_W_INDEX 0x03
-  #define CMD_SET_VOLUME 0x06
-  #define CMD_SEL_DEV 0x09
-  #define CMD_PLAY_W_VOL 0x22
-  #define CMD_PLAY 0x0D
-  #define CMD_PAUSE 0x0E
-  #define CMD_SINGLE_CYCLE 0x19
-  #define CMD_STOP 0x16
+#define ARDUINO_RX 18 // Arduino Pin connected to the TX of the Serial MP3 Player module
+#define ARDUINO_TX 19 // Arduino Pin connected to the RX of the Serial MP3 Player module
 
-  #define DEV_TF 0x02
-  #define SINGLE_CYCLE_ON 0x00
-  #define SINGLE_CYCLE_OFF 0x01
+#define MIN_VOLUME 0
+#define MAX_VOLUME 30
 
-  #define ARDUINO_RX 18 // Arduino Pin connected to the TX of the Serial MP3 Player module
-  #define ARDUINO_TX 19 // Arduino Pin connected to the RX of the Serial MP3 Player module
-
-  #define MIN_VOLUME 0
-  #define MAX_VOLUME 30
-#endif
-
-int soundBaudRate = 9600; // baud rate of 9600 required by MP3 module
+#define SOUND_BAUD_RATE 9600 // baud rate of 9600 required by MP3 module
 SoftwareSerial mp3(ARDUINO_RX, ARDUINO_TX); // Serial1 (RX, TX)
 
-// ---------------------------------------------------------------------------------------
-//                          Dome Control System
-// ---------------------------------------------------------------------------------------
-//Uncomment one line based on your Dome Control
+// =======================================================================================
+// ///////////////////////// Dome Control System /////////////////////////////////////////
+// =======================================================================================
+// Uncomment one line based on your Dome Control
 // #define DOME_I2C_ADAFRUIT       //Current SHADOW configuration used with R-Series Logics
-//#define DOME_SERIAL_TEECES    //Original system tested with SHADOW
-//#define DOME_I2C_TEECES       //Untested Nov 2014
+// #define DOME_SERIAL_TEECES    //Original system tested with SHADOW
+// #define DOME_I2C_TEECES       //Untested Nov 2014
 
-int domeCommunicationBaudRate = 115200;
+#define DOME_COMMUNICATION_BAUD_RATE 115200
 
-// ---------------------------------------------------------------------------------------
-//                          Utility Arm Settings
-// ---------------------------------------------------------------------------------------
-const int UTILITY_ARM_TOP_PIN   = 49;
-const int UTILITY_ARM_BOTTOM_PIN  = 50;
+// =======================================================================================
+// ///////////////////////// Utility Arm Settings ////////////////////////////////////////
+// =======================================================================================
+#define UTILITY_ARM_TOP_PIN 49
+#define UTILITY_ARM_BOTTOM_PIN 50
+
 const int UTIL_ARM_TOP = 1;
 const int UTIL_ARM_BOTTOM = 2;
 
 int utilArmClosedPos = 0;    // variable to store the servo closed position 
 int utilArmOpenPos = 140;    // variable to store the servo Opened position 
-int UtilArmBottomPos = 0; // current bottom arm position
-int UtilArmTopPos = 0; // current top arm position
-
+int UtilArmBottomPos = 0;    // current bottom arm position
+int UtilArmTopPos = 0;       // current top arm position
 bool isUtilArmTopOpen = false; // open = true, closed = false
 bool isUtilArmBottomOpen = false;
 
-// ---------------------------------------------------------------------------------------
-//                          Holoprojector Settings
-// ---------------------------------------------------------------------------------------
+// =======================================================================================
+// ///////////////////////// Holoprojector Settings //////////////////////////////////////
+// =======================================================================================
 #define NEO_PIXEL
 
 #ifdef NEO_PIXEL
@@ -231,64 +131,57 @@ bool isUtilArmBottomOpen = false;
   uint32_t holoColor = WHITE;
 #endif
 
-// ---------------------------------------------------------------------------------------
-//                          User Settings
-// ---------------------------------------------------------------------------------------
+// =======================================================================================
+// ///////////////////////// User Settings ///////////////////////////////////////////////
+// =======================================================================================
+// #define TEST_CONROLLER   // Support coming soon
+#define SHADOW_DEBUG       // uncomment this for console DEBUG output
+#define SHADOW_VERBOSE     // uncomment this for console VERBOSE output
+//#define BLUETOOTH_SERIAL     // uncomment this for console output via bluetooth.
 
-//TRENDnet TBW-107UB dongle MAC:  00:15:83:E4:2B:8D
-//Primary (left) PS3Nav MAC:      04:76:6E:E9:1B:0C
-//Secondary (right) PS3Nav MAC:   00:07:04:05:04:EA
+String BluetoothDongle = "00:15:83:E4:2B:8D"; // TRENDnet TBW-107UB dongle MAC
+String PS3MoveNavigatonPrimaryMAC = "04:76:6E:E9:1B:0C"; // left hand controller MAC
+String PS3MoveNavigatonSecondaryMAC = "00:07:04:05:04:EA"; // right hand controller MAC
 
-String PS3MoveNavigatonPrimaryMAC = "04:76:6E:E9:1B:0C"; //left hand controller
-String PS3MoveNavigatonSecondaryMAC = "00:07:04:05:04:EA"; //right hand controller
-// String PS3MoveNavigatonPrimaryMAC = "04:76:6E:E9:1B:00";
-// String PS3MoveNavigatonSecondaryMAC = "00:07:04:05:04:E0";
-// String PS3MoveNavigatonPrimaryMAC = "";
-// String PS3MoveNavigatonSecondaryMAC = "";
+#define FOOT_CONTROLLER 3 // 0 for Sabertooth Serial or 
+                          // 1 for individual R/C output (for Q85/NEO motors with 1 controller for each foot) or  
+                          // 2 for Sabertooth Mode Independant Mixing or 
+                          // 3 for Cytron SmartDriveDuo-30
 
-#define FOOT_CONTROLLER 3 //0 for Sabertooth Serial or 
-                          //1 for individual R/C output (for Q85/NEO motors with 1 controller for each foot) or  
-                          //2 for Sabertooth Mode Independant Mixing or 
-                          //3 for Cytron SmartDriveDuo-30
-
-byte drivespeed1 = 25;  //set these 3 to whatever speeds work for you. 0-stop, 127-full speed.
-byte drivespeed2 = 65;  //Recommend beginner: 50 to 75, experienced: 100 to 127, I like 100.
+byte drivespeed1 = 25;  // set these 3 to whatever speeds work for you. 0-stop, 127-full speed.
+byte drivespeed2 = 65;  // Recommend beginner: 50 to 75, experienced: 100 to 127, I like 100.
 byte turnspeed = 50;    // the higher this number the faster it will spin in place, lower - easier to control.
                         // Recommend beginner: 40 to 50, experienced: 50 $ up, I like 75
 byte domespeed = 100;   // If using a speed controller for the dome, sets the top speed, use a number up to 127 for serial
 byte ramping = 6;       // Ramping - the lower means longer R2 will take to speedup or slow down, change this by increments of 1
-int footDriveSpeed = 0; //This was moved to be global to support better ramping of NPC Motors
+int footDriveSpeed = 0; // This was moved to be global to support better ramping of NPC Motors
 
 byte joystickFootDeadZoneRange = 15;  // For controllers that centering problems, use the lowest number with no drift
 byte joystickDomeDeadZoneRange = 20;  // For controllers that centering problems, use the lowest number with no drift
-byte driveDeadBandRange = 10;     // Used to set the Sabertooth DeadZone for foot motors
+byte driveDeadBandRange = 10;         // Used to set the Sabertooth DeadZone for foot motors
 
-int invertTurnDirection = -1;   //This may need to be set to 1 for some configurations
-byte domeAutoSpeed = 100;     // Speed used when dome automation is active (1- 127)
-int time360DomeTurnLeft = 1000;  // milliseconds for dome to complete 360 turn at domeAutoSpeed
+int invertTurnDirection = -1;     // This may need to be set to 1 for some configurations
+byte domeAutoSpeed = 100;         // Speed used when dome automation is active (1- 127)
+int time360DomeTurnLeft = 1000;   // milliseconds for dome to complete 360 turn at domeAutoSpeed
 int time360DomeTurnRight = 1000;  // milliseconds for dome to complete 360 turn at domeAutoSpeed
-                                ///Cut in half to reduce spin.  Offset for different rotation startups due to gearing.
+                                  // Cut in half to reduce spin.  Offset for different rotation startups due to gearing.
 
-// #define TEST_CONROLLER   //Support coming soon
-#define SHADOW_DEBUG       //uncomment this for console DEBUG output
-#define SHADOW_VERBOSE     //uncomment this for console VERBOSE output
-//#define BLUETOOTH_SERIAL     //uncomment this for console output via bluetooth.
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Variables ///////////////////////////////////////////////////
+// =======================================================================================
 #pragma region Variables
-// ---------------------------------------------------------------------------------------
-//                          Variables
-// ---------------------------------------------------------------------------------------
+
 long previousDomeMillis = millis();
 long previousFootMillis = millis();
 long currentMillis = millis();
-int serialLatency = 25;   //This is a delay factor in ms to prevent queueing of the Serial data.
-                          //25ms seems appropriate for HardwareSerial, values of 50ms or larger are needed for Softare Emulation
+int serialLatency = 25;   //This is a delay factor in ms to prevent queueing of the Serial 
+                          // data. 25ms seems appropriate for HardwareSerial, values of 
+                          // 50ms or larger are needed for Softare Emulation
 
-#if FOOT_CONTROLLER == 3
-  CytronMD footMotorLeft(PWM_DIR,4,5);  // PWM 1 = Pin 4 (IN1), DIR 1 = Pin 5 (AN1)
-  CytronMD footMotorRight(PWM_DIR,7,6); // PWM 2 = Pin 7 (IN2), DIR 2 = Pin 6 (AN2)
-#endif
+CytronMD footMotorLeft(PWM_PWM,PIN_FOOT_MOTOR_LEFT_IN1,PIN_FOOT_MOTOR_LEFT_AN1);  // PWM 1 = Pin 6 (IN1), DIR 1 = Pin 3 (AN1)
+CytronMD footMotorRight(PWM_PWM,PIN_FOOT_MOTOR_RIGHT_IN2,PIN_FOOT_MOTOR_RIGHT_AN2); // PWM 2 = Pin 5 (IN2), DIR 2 = Pin 2 (AN2)
 Sabertooth *SyR = new Sabertooth(SYREN_ADDR, Serial2); // declare Syren object
 
 // #ifdef DOME_SERIAL_TEECES    
@@ -367,7 +260,7 @@ Sabertooth *SyR = new Sabertooth(SYREN_ADDR, Serial2); // declare Syren object
 //   Adafruit_PWMServoDriver domePWM = Adafruit_PWMServoDriver();
 // #endif
 
-///////Setup for USB and Bluetooth Devices////////////////////////////
+// Setup for USB and Bluetooth Devices
 USB Usb;
 //USBHub Hub1(&Usb); // Some dongles have a hub inside
 BTD Btd(&Usb); // You have to create the Bluetooth Dongle instance like so
@@ -398,14 +291,15 @@ byte vol = 20; // default volume, 0 = off, 30 = max
 
 // Dome Automation Variables
 boolean isAutomateDomeOn = false;
-int domeTurnDirection = 1;  // 1 = positive turn, -1 negative turn
-float domeTargetPosition = 0; // (0 - 359) - degrees in a circle, 0 = home
-unsigned long domeStopTurnTime = 0;    // millis() when next turn should stop
+int domeTurnDirection = 1;            // 1 = positive turn, -1 negative turn
+float domeTargetPosition = 0;         // (0 - 359) - degrees in a circle, 0 = home
+unsigned long domeStopTurnTime = 0;   // millis() when next turn should stop
 unsigned long domeStartTurnTime = 0;  // millis() when next turn should start
-int domeStatus = 0;  // 0 = stopped, 1 = prepare to turn, 2 = turning
+int domeStatus = 0;                   // 0 = stopped, 1 = prepare to turn, 2 = turning
 unsigned long automateMillis = 0;
 
-enum DomeCommand { // all possible dome commands
+// All possible dome commands
+enum DomeCommand {
   PERISCOPE,
   LIFEFORMSCANNER,
   ZAPPER,
@@ -422,7 +316,6 @@ enum DomeCommand { // all possible dome commands
 
 // Configure enum int values to match the order of sounds on TF card
 enum SoundCommand {
-  STOP_SOUND = 100,
   WHISTLE = 1,
   BEEP = 2,
   CHORTLE = 3,
@@ -438,7 +331,8 @@ enum SoundCommand {
   SOUND_ON = 96,
   SOUND_OFF = 97,
   VOL_UP = 98,
-  VOL_DOWN = 99
+  VOL_DOWN = 99,
+  STOP_SOUND = 100
 };
 
 byte action = 0;
@@ -446,16 +340,14 @@ unsigned long DriveMillis = 0;
 
 Servo UtilArmTopServo;  // create servo object to control a servo 
 Servo UtilArmBottomServo;  // create servo object to control a servo
-// #if FOOT_CONTROLLER ==1
-//   Servo leftFootSignal;
-//   Servo rightFootSignal;
-// #endif
 
 #pragma endregion
 
 // =======================================================================================
-//                          Main Program
+// ///////////////////////// Main Program ////////////////////////////////////////////////
 // =======================================================================================
+#pragma region MainProgram
+
 void setup() {
   //Debug Serial for use with USB Debugging
   Serial.begin(115200);
@@ -472,50 +364,34 @@ void setup() {
   PS3Nav2->attachOnInit(onInitPS3Nav2); 
 
   //Setup for Serial1 - Sound 
-  Serial1.begin(soundBaudRate);
+  Serial1.begin(SOUND_BAUD_RATE);
   while (!Serial1); // wait for Serial1 to begin
   Serial.println(("Serial1 started for SOUND"));
   
-  // #ifdef SOUND_CFSOUNDIII
-  //   cfSound.setup(&Serial1,2400);
-  // #endif
-  // #ifdef SOUND_MP3TRIGGER
-  //   trigger.setup(&Serial1);
-  //   trigger.setVolume(vol);
-  // #endif
   #ifdef DIYABLES_MP3_PLAYER
-    mp3.begin(soundBaudRate); // start SoftwareSerial object for MP3 board
+    mp3.begin(SOUND_BAUD_RATE); // start SoftwareSerial object for MP3 board
     mp3_command(CMD_SEL_DEV, (int16_t)0, DEV_TF); // select the TF card
   #endif
 
   //Setup for Serial2 - Syren Motor Controller 
-  Serial2.begin(motorControllerBaudRate);
+  Serial2.begin(MOTOR_CONTROLLER_BAUD_RATE);
   while (!Serial2); // wait for Serial2 to start
   Serial.println(("Serial2 started for SYREN"));
 
   SyR->autobaud();
   SyR->setTimeout(300);      //DMB:  How low can we go for safety reasons?  multiples of 100ms
 
-  #if FOOT_CONTROLLER == 0
-    //Setup for Sabertooth / Foot Motors
-    ST->autobaud();          // Send the autobaud command to the Sabertooth controller(s).
-    ST->setTimeout(300);      //DMB:  How low can we go for safety reasons?  multiples of 100ms
-    ST->setDeadband(driveDeadBandRange);
-  #elif FOOT_CONTROLLER == 1
-    leftFootSignal.attach(leftFootPin);
-    rightFootSignal.attach(rightFootPin);
-  #elif FOOT_CONTROLLER == 3
-    footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
-    footMotorRight.setSpeed(0);
-  #endif
+  footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
+  footMotorRight.setSpeed(0);
+
   stopFeet();
 
-  //Setup for Serial3 - Dome Communication
-  // Serial3.begin(domeCommunicationBaudRate);
+  // Setup for Serial3 - Dome Communication
+  // Serial3.begin(DOME_COMMUNICATION_BAUD_RATE);
   // while (!Serial3); // wait for Serial3 to start
   // Serial.println(("Serial3 started for DOME COMMUNICATION"));
 
-  //Setup for Utility Arm Servo's    
+  // Setup for Utility Arm Servo's    
   UtilArmTopServo.attach(UTILITY_ARM_TOP_PIN);  
   UtilArmBottomServo.attach(UTILITY_ARM_BOTTOM_PIN);
   closeUtilArm(UTIL_ARM_TOP);
@@ -539,15 +415,17 @@ void loop() {
   // }
 
   if ( !readUSB() ) {
-    //We have a fault condition that we want to ensure that we do NOT process any controller data!!!
+    // Fault condition, do NOT process any controller data
     return;
   }
   //LOOP through functions from highest to lowest priority.
   footMotorDrive();
+
+  // TODO: Can this second !readUSB() be removed?
   if ( !readUSB() ) {
-    //We have a fault condition that we want to ensure that we do NOT process any controller data!!!
     return;
   }
+  
   automateDome();
   domeDrive();
   domeCommand();
@@ -559,21 +437,21 @@ void loop() {
   flushAndroidTerminal(); // 'output' variable is printed here then set to empty string
 }
 
-// void initAndroidTerminal() {
-//   #ifdef BLUETOOTH_SERIAL
-//   //Setup for Bluetooth Serial Monitoring
-//   if (SerialBT.connected) {
-//       if (firstMessage) {
-//           firstMessage = false;
-//           SerialBT.println(F("Hello from S.H.A.D.O.W.")); // Send welcome message
-//       }
-//       //if (SerialBT.available())
-//       //    Serial.write(SerialBT.read());
-//   } else {
-//       firstMessage = true;
-//   }
-//   #endif
-// }
+void initAndroidTerminal() {
+  #ifdef BLUETOOTH_SERIAL
+  //Setup for Bluetooth Serial Monitoring
+  if (SerialBT.connected) {
+      if (firstMessage) {
+          firstMessage = false;
+          SerialBT.println(F("Hello from S.H.A.D.O.W.")); // Send welcome message
+      }
+      //if (SerialBT.available())
+      //    Serial.write(SerialBT.read());
+  } else {
+      firstMessage = true;
+  }
+  #endif
+}
 
 void flushAndroidTerminal() {
   if (output != "") {
@@ -587,27 +465,27 @@ void flushAndroidTerminal() {
   }
 }
 
+#pragma endregion
+
+// =======================================================================================
+// ///////////////////////// Process PS3 Controller Fault Detection //////////////////////
+// =======================================================================================
 #pragma region ControllerFunctions
 
-// =======================================================================================
-// //////////////////////////Process PS3 Controller Fault Detection///////////////////////
-// =======================================================================================
-
 boolean readUSB() {
-  // The more devices we have connected to the USB or BlueTooth, the more often Usb.Task need to be called to eliminate latency.
+  // The more devices we have connected to the USB or BlueTooth, the more often Usb.Task 
+  // need to be called to eliminate latency.
   Usb.Task();
   if (PS3Nav->PS3NavigationConnected)
     Usb.Task();
   if (PS3Nav2->PS3NavigationConnected)
     Usb.Task();
   if (criticalFaultDetect(PS3Nav, 1)) {
-    // We have a fault condition that we want to ensure that we do NOT process any controller data!!!
      Serial.println("criticalFaultDetect in left PS3Nav");
     flushAndroidTerminal();
     return false;
   }
   if (criticalFaultDetect(PS3Nav2, 2)) {
-    // We have a fault condition that we want to ensure that we do NOT process any controller data!!!
     Serial.println("criticalFaultDetect in right PS3Nav");
     flushAndroidTerminal();
     return false;
@@ -670,11 +548,11 @@ void swapPS3NavControllers() {
   PS3BT* temp = PS3Nav;
   PS3Nav = PS3Nav2;
   PS3Nav2 = temp;
-  //Correct the status for Initialization
+  
   boolean tempStatus = isPS3NavigatonInitialized;
   isPS3NavigatonInitialized = isSecondaryPS3NavigatonInitialized;
   isSecondaryPS3NavigatonInitialized = tempStatus;
-  //Must relink the correct onInit calls
+  
   PS3Nav->attachOnInit(onInitPS3Nav);
   PS3Nav2->attachOnInit(onInitPS3Nav2); 
 }
@@ -818,18 +696,15 @@ boolean criticalFaultDetect(PS3BT* myPS3, int controllerNumber) {
   }
 }
 
-// =======================================================================================
-// //////////////////////////END of PS3 Controller Fault Detection////////////////////////
-// =======================================================================================
-
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Mixing Function for R/C Mode ////////////////////////////////
+// =======================================================================================
 #pragma region R/CFunctions
-// =======================================================================================
-// //////////////////////////Mixing Function for R/C Mode/////////////////////////////////
-// =======================================================================================
-// #if FOOT_CONTROLLER == 1
+
 int leftFoot, rightFoot; // will hold foot speed values (-100 to 100)
+
 void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
   // This is BigHappyDude's mixing function, for differential (tank) style drive using two motor controllers.
   // Takes a joysticks X and Y values, mixes using the diamind mix, and output a value 0-180 for left and right motors.
@@ -841,7 +716,7 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
   // for simplicity, we think of this diamond matrix as a range from -100 to +100 , then map the final values to servo range (0-180)
   // at the end Ramping and Speed mode applied on the droid.
   if (((stickX <= 113) || (stickX >= 141)) || ((stickY <= 113) || (stickY >= 141))) { 
-    //  if movement outside deadzone
+    //  If movement outside deadzone
     //  Map to easy grid -100 to 100 in both axis, including deadzones.
     int YDist = 0; // set to 0 as a default value if no if used.
     int XDist = 0;
@@ -883,7 +758,7 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
     float TempYDist = YDist;
     float TempXDist = XDist;
     if (YDist > (XDist + 100)) { 
-      //  if outside top left.  equation of line is y=x+Max, so if y > x+Max then it is above line
+      // if outside top left.  equation of line is y=x+Max, so if y > x+Max then it is above line
       // OK, the first fun bit. :)  so for the 2 lines this is always true y = m1*x + b1 and y = m2*x - b2
       // y - y = m1*x + b1  - m2*x - b2  or 0 = (m1 - m2)*x + b1 - b2
       // We have y = x+100 and y = ((change in y)/Change in x))x
@@ -904,9 +779,9 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
       TempXDist = 100 / (1 - (TempYDist / TempXDist));
       TempYDist = TempXDist - 100;
     }
-    //  all coordinates now in diamond. next translate to the diamond coordinates.
-    //  for the left.  send ray to y = x + Max from coordinates along y = -x + b
-    //  find for b, solve for coordinates and resut in y then scale using y = (y - max/2)*2
+    // all coordinates now in diamond. next translate to the diamond coordinates.
+    // for the left.  send ray to y = x + Max from coordinates along y = -x + b
+    // find for b, solve for coordinates and resut in y then scale using y = (y - max/2)*2
     float LeftSpeed = ((TempXDist + TempYDist - 100) / 2) + 100;
     LeftSpeed = (LeftSpeed - 50) * 2;
     //  for right send ray to y = -x + Max from coordinates along y = x + b find intersction coordinates and then use the Y vaule and scale.
@@ -914,22 +789,6 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
     RightSpeed = (RightSpeed - 50) * 2;
     //  this results in a -100 to 100 range of speeds, so shift to servo range.
 
-    /* Debugging by KnightShade - this didn't do the speed like we expected.  Notice that they are constant values.....
-    // map(maxDriveSpeed, 0, 127, 90, 180); //drivespeed was defined as 0 to 127 for Sabertooth serial, now we want something in an upper servo range (90 to 180)
-    #if leftDirection == 0
-    leftFoot=map(LeftSpeed, -100, 100, 180, 0);
-    #else
-    leftFoot=map(LeftSpeed, -100, 100, 0, 180);
-    #endif
-    #if rightDirection == 0
-    rightFoot=map(RightSpeed, -100, 100, 180, 0);
-    #else
-    rightFoot=map(RightSpeed, -100, 100, 0, 180);
-    #endif
-
-    First pass, treat the throttle as ON/OFF - not an Analog shift (as Sabertooth code does)
-    Based on that Paul passed in Drive Speed 1 or 2.
-    */
     // *** might need to re-map from -255 - 0 - 255
     int maxServoForward = map(maxDriveSpeed, 0, 127, 90, 180); // drivespeed was defined as 0 to 127 for Sabertooth serial, now we want something in an upper servo range (90 to 180)
     int maxServoReverse = map(maxDriveSpeed, 0, 127, 90, 0);   // drivespeed was defined as 0 to 127 for Sabertooth serial, now we want something in an upper servo range (90 to 0)
@@ -949,23 +808,17 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
     rightFoot = 90;
   }
 }
-// =======================================================================================
-// //////////////////////////END:  Mixing Function for R/C Mode///////////////////////////
-// =======================================================================================
+
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Drive Functions /////////////////////////////////////////////
+// =======================================================================================
 #pragma region DriveFunctions
 
-// =======================================================================================
-// //////////////////////////Drive Functions//////////////////////////////////////////////
-// =======================================================================================
-// quick function to stop the feet depending on which drive system we're using...
-
 void stopFeet() {
-  #if FOOT_CONTROLLER == 3
-    footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
-    footMotorRight.setSpeed(0);
-  #endif
+  footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
+  footMotorRight.setSpeed(0);
 }
 
 boolean ps3FootMotorDrive(PS3BT* myPS3 = PS3Nav) {
@@ -974,104 +827,101 @@ boolean ps3FootMotorDrive(PS3BT* myPS3 = PS3Nav) {
   int turnnum = 0;
 
   if (isPS3NavigatonInitialized) {
-      if (!isDriveStickEnabled) {
-            #ifdef SHADOW_VERBOSE
-              if ( abs(myPS3->getAnalogHat(LeftHatY)-128) > joystickFootDeadZoneRange)
-              {
-                output += "Drive Stick is disabled\r\n";
-              }
-            #endif
-          stopFeet();
-          isFootMotorStopped = true;
-      } else if (!myPS3->PS3NavigationConnected) {
-          stopFeet();
-          isFootMotorStopped = true;
-      // } else if ( myPS3->getButtonPress(L1) ) {
-      //     //TODO:  Does this need to change this when we support dual controller, or covered by improved isStickEnabled
-      //     //***MIGHT NEED TO COMMENT THIS ELSE OUT
-      //     stopFeet();
-      //     isFootMotorStopped = true;
+    if (!isDriveStickEnabled) {
+      #ifdef SHADOW_VERBOSE
+        if ( abs(myPS3->getAnalogHat(LeftHatY)-128) > joystickFootDeadZoneRange) {
+          output += "Drive Stick is disabled\r\n";
+        }
+      #endif
+      stopFeet();
+      isFootMotorStopped = true;
+    } else if (!myPS3->PS3NavigationConnected) {
+        stopFeet();
+        isFootMotorStopped = true;
+    // } else if ( myPS3->getButtonPress(L1) ) {
+    //     //TODO:  Does this need to change this when we support dual controller, or covered by improved isStickEnabled
+    //     //***MIGHT NEED TO COMMENT THIS ELSE OUT
+    //     stopFeet();
+    //     isFootMotorStopped = true;
+    } else {
+      int joystickPosition = myPS3->getAnalogHat(LeftHatY);
+      isFootMotorStopped = false;
+
+      //TODO: convert sabertooth code to work for cytron
+      if (myPS3->getButtonPress(L2)) {
+        int throttle = 0;
+        if (joystickPosition < 127) {
+          throttle = joystickPosition - myPS3->getAnalogButton(L2);
+        } else {
+          throttle = joystickPosition + myPS3->getAnalogButton(L2);
+        }
+        stickSpeed = (map(throttle, -255, 510, -drivespeed2, drivespeed2));                
       } else {
-          int joystickPosition = myPS3->getAnalogHat(LeftHatY);
-          isFootMotorStopped = false;
-          #if FOOT_CONTROLLER == 3
-            //TODO: convert sabertooth code to work for cytron
-            if (myPS3->getButtonPress(L2)) {
-              int throttle = 0;
-              if (joystickPosition < 127) {
-                throttle = joystickPosition - myPS3->getAnalogButton(L2);
-              } else {
-                throttle = joystickPosition + myPS3->getAnalogButton(L2);
-              }
-              stickSpeed = (map(throttle, -255, 510, -drivespeed2, drivespeed2));                
-            } else {
-              stickSpeed = (map(joystickPosition, 0, 255, -drivespeed1, drivespeed1));
-            }          
+        stickSpeed = (map(joystickPosition, 0, 255, -drivespeed1, drivespeed1));
+      }          
 
-            if ( abs(joystickPosition-128) < joystickFootDeadZoneRange) {
-              footDriveSpeed = 0;
-            } else if (footDriveSpeed < stickSpeed) {
-              if (stickSpeed-footDriveSpeed<(ramping+1))
-                footDriveSpeed+=ramping;
-              else
-                footDriveSpeed = stickSpeed;
-            } else if (footDriveSpeed > stickSpeed) {
-              if (footDriveSpeed-stickSpeed<(ramping+1))
-                footDriveSpeed-=ramping;
-              else
-                footDriveSpeed = stickSpeed;  
-            }
-            
-            turnnum = (myPS3->getAnalogHat(LeftHatX));
-
-            //TODO:  Is there a better algorithm here?  
-            if ( abs(footDriveSpeed) > 50)
-                turnnum = (map(myPS3->getAnalogHat(LeftHatX), 54, 200, -(turnspeed/4), (turnspeed/4)));
-            else if (turnnum <= 200 && turnnum >= 54)
-                turnnum = (map(myPS3->getAnalogHat(LeftHatX), 54, 200, -(turnspeed/3), (turnspeed/3)));
-            else if (turnnum > 200)
-                turnnum = (map(myPS3->getAnalogHat(LeftHatX), 201, 255, turnspeed/3, turnspeed));
-            else if (turnnum < 54)
-                turnnum = (map(myPS3->getAnalogHat(LeftHatX), 0, 53, -turnspeed, -(turnspeed/3)));
-          #endif
-
-          currentMillis = millis();
-          if ( (currentMillis - previousFootMillis) > serialLatency  ) {
-
-            #ifdef SHADOW_VERBOSE      
-            if ( footDriveSpeed < -driveDeadBandRange || footDriveSpeed > driveDeadBandRange)
-            {
-              output += "Driving Droid at footSpeed: ";
-              output += footDriveSpeed;
-              output += "!  DriveStick is Enabled\r\n";
-              output += "Joystick: ";              
-              output += myPS3->getAnalogHat(LeftHatX);
-              output += "/";              
-              output += myPS3->getAnalogHat(LeftHatY);
-              output += " turnnum: ";              
-              output += turnnum;
-              output += "/";              
-              output += footDriveSpeed;
-              output += " Time of command: ";              
-              output += millis();
-            }
-            #endif
-
-            #if FOOT_CONTROLLER == 3
-              //TODO: implement movement for Cytron
-              if (myPS3->getButtonPress(L2)) //if speed boost button (L2) pressed
-                mixBHD(myPS3->getAnalogHat(LeftHatX), myPS3->getAnalogHat(LeftHatY), drivespeed2);
-              else
-                mixBHD(myPS3->getAnalogHat(LeftHatX), myPS3->getAnalogHat(LeftHatY), drivespeed1);
-              //now we've got values for leftFoot and rightFoot, output those somehow...
-              //MIGHT NEED TO MAP FROM -100 > 100 to 0 > 255
-              footMotorLeft.setSpeed(leftFoot); //0 (stop) - 255 (full speed)
-              footMotorRight.setSpeed(rightFoot); //0 (stop) - 255 (full speed)
-            #endif
-            previousFootMillis = currentMillis;
-            return true; //we sent a foot command   
-          }
+      if ( abs(joystickPosition-128) < joystickFootDeadZoneRange) {
+        footDriveSpeed = 0;
+      } else if (footDriveSpeed < stickSpeed) {
+        if (stickSpeed-footDriveSpeed<(ramping+1))
+          footDriveSpeed+=ramping;
+        else
+          footDriveSpeed = stickSpeed;
+      } else if (footDriveSpeed > stickSpeed) {
+        if (footDriveSpeed-stickSpeed<(ramping+1))
+          footDriveSpeed-=ramping;
+        else
+          footDriveSpeed = stickSpeed;  
       }
+      
+      turnnum = (myPS3->getAnalogHat(LeftHatX));
+
+      //TODO:  Is there a better algorithm here?  
+      if ( abs(footDriveSpeed) > 50) {
+          turnnum = (map(myPS3->getAnalogHat(LeftHatX), 54, 200, -(turnspeed/4), (turnspeed/4)));
+      } else if (turnnum <= 200 && turnnum >= 54) {
+          turnnum = (map(myPS3->getAnalogHat(LeftHatX), 54, 200, -(turnspeed/3), (turnspeed/3)));
+      } else if (turnnum > 200) {
+          turnnum = (map(myPS3->getAnalogHat(LeftHatX), 201, 255, turnspeed/3, turnspeed));
+      } else if (turnnum < 54) {
+          turnnum = (map(myPS3->getAnalogHat(LeftHatX), 0, 53, -turnspeed, -(turnspeed/3)));
+      }
+
+      currentMillis = millis();
+      if ( (currentMillis - previousFootMillis) > serialLatency  ) {
+        #ifdef SHADOW_VERBOSE      
+          if ( footDriveSpeed < -driveDeadBandRange || footDriveSpeed > driveDeadBandRange) {
+            output += "Driving Droid at footSpeed: ";
+            output += footDriveSpeed;
+            output += "!  DriveStick is Enabled\r\n";
+            output += "Joystick: ";              
+            output += myPS3->getAnalogHat(LeftHatX);
+            output += "/";              
+            output += myPS3->getAnalogHat(LeftHatY);
+            output += " turnnum: ";              
+            output += turnnum;
+            output += "/";              
+            output += footDriveSpeed;
+            output += " Time of command: ";              
+            output += millis();
+          }
+        #endif
+
+        //TODO: implement movement for Cytron
+//              if (myPS3->getButtonPress(L2)) //if speed boost button (L2) pressed
+//                mixBHD(myPS3->getAnalogHat(LeftHatX), myPS3->getAnalogHat(LeftHatY), drivespeed2);
+//              else
+//                mixBHD(myPS3->getAnalogHat(LeftHatX), myPS3->getAnalogHat(LeftHatY), drivespeed1);
+        //now we've got values for leftFoot and rightFoot, output those somehow...
+        //MIGHT NEED TO MAP FROM -100 > 100 to 0 > 255
+//              footMotorLeft.setSpeed(leftFoot); //0 (stop) - 255 (full speed)
+//              footMotorRight.setSpeed(rightFoot); //0 (stop) - 255 (full speed)
+        footMotorLeft.setSpeed(0);
+
+        previousFootMillis = currentMillis;
+        return true; //we sent a foot command   
+      }
+    }
   }
   return false;
 }
@@ -1081,44 +931,40 @@ void footMotorDrive() {
   if ((millis() - previousFootMillis) < serialLatency) {
     return;
   }
-  if (PS3Nav->PS3NavigationConnected) {
+//  if (PS3Nav->PS3NavigationConnected) {
     ps3FootMotorDrive(PS3Nav);
-  }
+//  }
 }  
-
-// =======================================================================================
-// //////////////////////////END: Drive Functions/////////////////////////////////////////
-// =======================================================================================
 
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Dome Functions //////////////////////////////////////////////
+// =======================================================================================
 #pragma region DomeFunctions
-// =======================================================================================
-// //////////////////////////Dome Functions///////////////////////////////////////////////
-// =======================================================================================
-int ps3DomeDrive(PS3BT* myPS3, int controllerNumber)
-{
-    int domeRotationSpeed = 0;
-    switch (controllerNumber) {
-      case 1:
-        if (myPS3->getButtonPress(CROSS) && !(myPS3->getButtonPress(L1)) && 
-            !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
-          domeRotationSpeed = -75;
-        } else if (myPS3->getButtonPress(CIRCLE) && !(myPS3->getButtonPress(L1)) && 
-                  !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
-          domeRotationSpeed = 75;
-        }
-        break;
-      case 2:
-        if (!(myPS3->getButtonPress(L1)) && !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
-          int joystickPosition = myPS3->getAnalogHat(LeftHatX);
-          domeRotationSpeed = (map(joystickPosition, 0, 255, -domespeed, domespeed));
-          if ( abs(joystickPosition-128) < joystickDomeDeadZoneRange ) {
-            domeRotationSpeed = 0;
-          }
-        }
+
+int ps3DomeDrive(PS3BT* myPS3, int controllerNumber) {
+  int domeRotationSpeed = 0;
+  switch (controllerNumber) {
+    case 1:
+      if (myPS3->getButtonPress(CROSS) && !(myPS3->getButtonPress(L1)) && 
+          !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
+        domeRotationSpeed = -75;
+      } else if (myPS3->getButtonPress(CIRCLE) && !(myPS3->getButtonPress(L1)) && 
+                !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
+        domeRotationSpeed = 75;
+      }
       break;
-    }
+    case 2:
+      if (!(myPS3->getButtonPress(L1)) && !(myPS3->getButtonPress(L2)) && !(myPS3->getButtonPress(PS))) {
+        int joystickPosition = myPS3->getAnalogHat(LeftHatX);
+        domeRotationSpeed = (map(joystickPosition, 0, 255, -domespeed, domespeed));
+        if ( abs(joystickPosition-128) < joystickDomeDeadZoneRange ) {
+          domeRotationSpeed = 0;
+        }
+      }
+    break;
+  }
   return domeRotationSpeed;
 }
 
@@ -1127,9 +973,9 @@ void domeDrive() {
   if ((millis() - previousDomeMillis) < (2*serialLatency)) {
     return;  
   }
-  int domeRotationSpeed = 0; // don't need separate speeds for each controller since we are passing controller number
+  int domeRotationSpeed = 0;
 
-  // give dome control to PS3Nav2 if it is connected
+  // Give dome control to PS3Nav2 if it is connected
   if (PS3Nav2->PS3NavigationConnected) {
     domeRotationSpeed = ps3DomeDrive(PS3Nav2,2);
   } else if (PS3Nav->PS3NavigationConnected) {
@@ -1143,25 +989,28 @@ void domeDrive() {
 
 void rotateDome(int domeRotationSpeed, String mesg) {    
   currentMillis = millis();
-  if ((!isDomeMotorStopped || domeRotationSpeed != 0) && ((currentMillis - previousDomeMillis) > (2 * serialLatency))) {
-#ifdef SHADOW_VERBOSE
-    output += "DEBUG:  Dome Rotation called by: ";
-    output += mesg;
-    if (domeRotationSpeed < 0) {
-      output += "  Spinning Dome Left at speed: ";
-    } else if (domeRotationSpeed > 0) {
-      output += "  Spinning Dome Right at speed: ";
-    } else {
-      output += "  Stopping Dome Spin speed: ";
-    }
-    output += domeRotationSpeed;
-    output += "\r\n";
-#endif
+  if ((!isDomeMotorStopped || domeRotationSpeed != 0) && 
+     ((currentMillis - previousDomeMillis) > (2 * serialLatency))) {
+    #ifdef SHADOW_VERBOSE
+      output += "DEBUG:  Dome Rotation called by: ";
+      output += mesg;
+      if (domeRotationSpeed < 0) {
+        output += "  Spinning Dome Left at speed: ";
+      } else if (domeRotationSpeed > 0) {
+        output += "  Spinning Dome Right at speed: ";
+      } else {
+        output += "  Stopping Dome Spin speed: ";
+      }
+      output += domeRotationSpeed;
+      output += "\r\n";
+    #endif
+
     if (domeRotationSpeed != 0) {
       isDomeMotorStopped = false;
     } else {
       isDomeMotorStopped = true;
     }
+
     previousDomeMillis = currentMillis;
     SyR->motor(domeRotationSpeed);
   }
@@ -1250,7 +1099,7 @@ void ps3DomeCommand(PS3BT* myPS3, int controllerNumber) {
       //   else if (myPS3->getButtonClick(RIGHT))
       //     processSoundCommand('12');
       // }
-      // break;
+      break;
     case 2:
       if (!(myPS3->getButtonPress(L1) || myPS3->getButtonPress(L2) || myPS3->getButtonPress(PS))) {
         if (myPS3->getButtonClick(UP)) {
@@ -1302,31 +1151,33 @@ void ps3DomeCommand(PS3BT* myPS3, int controllerNumber) {
         //     Serial.println("Right controller: L2 + UP");
         //   #endif
         //   sendSerialDataToDome(TOGGLEMAGICPANEL);
-//         } else if (myPS3->getButtonClick(RIGHT)) {
-//           #ifdef SHADOW_DEBUG
-//             Serial.println("Right controller: L2 + RIGHT");
-//           #endif
-//           sendSerialDataToDome(TOGGLEHOLOS);
-//         } else if (myPS3->getButtonClick(DOWN)) {
-//           #ifdef SHADOW_DEBUG
-//             Serial.println("Right controller: L2 + DOWN");
-//           #endif
-//           sendSerialDataToDome(10);
-//         } else if (myPS3->getButtonClick(LEFT)) {
-//           #ifdef SHADOW_DEBUG
-//            Serial.println("Right controller: L2 + LEFT");
-//           #endif
-//           sendSerialDataToDome(11);
-//         }
+        // } else if (myPS3->getButtonClick(RIGHT)) {
+        //   #ifdef SHADOW_DEBUG
+        //     Serial.println("Right controller: L2 + RIGHT");
+        //   #endif
+        //   sendSerialDataToDome(TOGGLEHOLOS);
+        // } else if (myPS3->getButtonClick(DOWN)) {
+        //   #ifdef SHADOW_DEBUG
+        //     Serial.println("Right controller: L2 + DOWN");
+        //   #endif
+        //   sendSerialDataToDome(10);
+        // } else if (myPS3->getButtonClick(LEFT)) {
+        //   #ifdef SHADOW_DEBUG
+        //    Serial.println("Right controller: L2 + LEFT");
+        //   #endif
+        //   sendSerialDataToDome(11);
+        // }
       }
       break;
   }
 }
 
 void domeCommand() {
-  if ((millis() - previousDomeMillis) < (2*serialLatency)) return; // change delay time?
+  if ((millis() - previousDomeMillis) < (2*serialLatency)) {
+    return;
+  }
 
-  // give dome command control to PS3Nav2 if it is connected
+  // Give dome command control to PS3Nav2 if it is connected
   if (PS3Nav2->PS3NavigationConnected) {
     ps3DomeCommand(PS3Nav2,2);
   } else if (PS3Nav->PS3NavigationConnected) { // TODO: implement dome commands with controller 1?
@@ -1337,7 +1188,7 @@ void domeCommand() {
 void printAck(String serialCommand) {
   Serial.print("\r\n*** ");
   Serial.print(serialCommand);
-  Serial.println(" sent to Dome board\r\n");  //print ACK to serial
+  Serial.println(" sent to Dome board\r\n");
 }
 
 void automateDome() {
@@ -1410,16 +1261,13 @@ void automateDome() {
     }
   }
 }
-// =======================================================================================
-// //////////////////////////END: Dome Functions//////////////////////////////////////////
-// =======================================================================================
+
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Settings Functions //////////////////////////////////////////
+// =======================================================================================
 #pragma region SettingsFunctions
-
-// =======================================================================================
-// //////////////////////////Settings Functions///////////////////////////////////////////
-// =======================================================================================
 
 void ps3ToggleSettings(PS3BT* myPS3, int controllerNumber) {
   if (myPS3->getButtonPress(PS) && myPS3->getButtonClick(L3)) {
@@ -1522,16 +1370,13 @@ void toggleSettings() {
    }
 }  
 
-// =======================================================================================
-// //////////////////////////END: Settings Functions//////////////////////////////////////
-// =======================================================================================
-
 #pragma endregion
 
+// =======================================================================================
+// ///////////////////////// Utility Arm Functions ///////////////////////////////////////
+// =======================================================================================
 #pragma region UtilityArmFunctions
-// =======================================================================================
-// //////////////////////////Utility Arm Functions////////////////////////////////////////
-// =======================================================================================
+
 //TODO: review these for future use
 void ps3utilityArms(PS3BT* myPS3, int controllerNumber) {
   switch (controllerNumber) {
@@ -1585,12 +1430,6 @@ void utilityArms() {
   }
 }
 
-// void openUtilArm(int arm, int position = utilArmOpenPos) {
-//     //When passed a position - this can "partially" open the arms.
-//     //Great for more interaction
-//     moveUtilArm(arm, position);
-// }
-
 void closeUtilArm(int arm) {
   moveUtilArm(arm, utilArmClosedPos);
 }
@@ -1634,382 +1473,14 @@ void moveUtilArm(int arm, int position) {
       break;
   }
 }
-// =======================================================================================
-// //////////////////////////END: Utility Arm Functions///////////////////////////////////
-// =======================================================================================
+
 #pragma endregion
 
-#pragma region HoloFunctions
 // =======================================================================================
-// //////////////////////////Holo Functions///////////////////////////////////////////////
+// ///////////////////////// Sound Functions /////////////////////////////////////////////
 // =======================================================================================
-// #ifdef DOME_I2C_ADAFRUIT           
-// boolean adafruitPs3Holoprojector(PS3BT* myPS3, int controllerNumber) {
-//   // turn hp light on & off
-//   if( !(myPS3->getButtonPress(PS)) && myPS3->getButtonClick(L3)) {
-//     if (holoLightFrontStatus != HOLO_LED_OFF) {
-//       #ifdef SHADOW_DEBUG      
-//         output += "Turning Off Holo Light\r\n";
-//       #endif
-//       // holoLightFrontStatus = HOLO_LED_OFF;
-//       sendSerialDataToDome(TOGGLEHOLOS);
-//       // holoLightsOff();
-//     } else {
-//       #ifdef SHADOW_DEBUG      
-//         output += "Turning On Holo Light\r\n";
-//       #endif
-//       // holoLightFrontStatus = HOLO_LED_ON;
-//       sendSerialDataToDome(TOGGLEHOLOS);
-//       // holoLightsOn();
-//     }      
-//     return true;
-//   }
-
-// /////hp movement
-//   // if (myPS3->getButtonPress(PS)) {
-//   //     if(myPS3->getButtonPress(UP)) {
-//   //       #ifdef SHADOW_DEBUG
-//   //         output += "Move Holo Up\r\n";
-//   //       #endif
-//   //       moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_FRONT_Y_SERVO_MAX);
-//   //     }
-//   //     if(myPS3->getButtonPress(DOWN)) {
-//   //       #ifdef SHADOW_DEBUG
-//   //         output += "Move Holo Down\r\n";
-//   //       #endif
-//   //       moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_FRONT_Y_SERVO_MIN);
-//   //     }
-//   //     if(myPS3->getButtonPress(LEFT)) {
-//   //       #ifdef SHADOW_DEBUG
-//   //         output += "Move Holo Left\r\n";
-//   //       #endif
-//   //       moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_FRONT_X_SERVO_MAX );
-//   //     }
-//   //     if(myPS3->getButtonPress(RIGHT)) {
-//   //       #ifdef SHADOW_DEBUG
-//   //         output += "Move Holo Right\r\n";
-//   //       #endif
-//   //       moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_FRONT_X_SERVO_MIN);
-//   //     }
-//   //     if (!(myPS3->getButtonPress(UP)||myPS3->getButtonPress(DOWN))) {
-//   //       moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_SERVO_CTR);
-//   //     }
-//   //     if (!(myPS3->getButtonPress(RIGHT)||myPS3->getButtonPress(LEFT))) {
-//   //       moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_SERVO_CTR);
-//   //     }
-//   //   return true;
-//   // }
-//   // if (myPS3->getButtonPress(L1) && controllerNumber == 2) {
-//   //   //TODO:  Analog stick - can we granually control holo?
-//   //   if(myPS3->getAnalogHat(LeftHatY) < 50) {
-//   //     output += "Move Holo Up\r\n";
-//   //     moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_FRONT_Y_SERVO_MAX);
-//   //   }        
-//   //   if(myPS3->getAnalogHat(LeftHatY) > 200) {
-//   //     output += "Move Holo Down\r\n";
-//   //     moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_FRONT_Y_SERVO_MIN);
-//   //   }
-//   //   if(myPS3->getAnalogHat(LeftHatX) < 50) {
-//   //     output += "Move Holo Left\r\n";
-//   //     moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_FRONT_X_SERVO_MAX);
-//   //   }
-//   //   if(myPS3->getAnalogHat(LeftHatX) > 200) {
-//   //     output += "Move Holo Right\r\n";
-//   //     moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_FRONT_X_SERVO_MIN);
-//   //   }
-//   //   if (!(myPS3->getAnalogHat(LeftHatY) < 50||myPS3->getAnalogHat(LeftHatY) > 200)) {
-//   //     //output += "Move Holo V-Center\r\n";
-//   //     moveHoloServo(HOLO_FRONT_Y_PWM_PIN, HOLO_SERVO_CTR);
-//   //   }
-//   //   if (!(myPS3->getAnalogHat(LeftHatX) < 50||myPS3->getAnalogHat(LeftHatX) > 200)) {
-//   //     //output += "Move Holo H-Center\r\n";
-//   //     moveHoloServo(HOLO_FRONT_X_PWM_PIN, HOLO_SERVO_CTR);
-//   //   }
-//   //   return true;        
-//   // }
-//   return false;
-// }
-// #endif
-  
-// // #if defined(DOME_SERIAL_TEECES) || defined(DOME_I2C_TEECES)
-// // boolean teecesPs3Holoprojector(PS3BT *myPS3, int controllerNumber) {
-// //   ////turn hp light on & off
-// //   if (!(myPS3->getButtonPress(PS)) && myPS3->getButtonClick(L3)) {
-// //     if (domeData.hpl == 1) {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Turning Off Holo Light\r\n";
-// // #endif
-// //       domeData.hpl = 0; // if hp light is on, turn it off
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     } else {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Turning On Holo Light\r\n";
-// // #endif
-// //       domeData.hpl = 1; // turn hp light on
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     return true;
-// //   }
-// //
-// /////hp movement
-// //   if (myPS3->getButtonPress(PS)) {
-// //     if (myPS3->getButtonPress(UP)) {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Move Holo Up\r\n";
-// // #endif
-// //       domeData.hpy = 150;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getButtonPress(DOWN)) {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Move Holo Down\r\n";
-// // #endif
-// //       domeData.hpy = 30;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getButtonPress(LEFT)) {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Move Holo Left\r\n";
-// // #endif
-// //       domeData.hpx = 30;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getButtonPress(RIGHT)) {
-// // #ifdef SHADOW_DEBUG
-// //       output += "Move Holo Right\r\n";
-// // #endif
-// //       domeData.hpx = 150;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (!(myPS3->getButtonPress(UP) || myPS3->getButtonPress(DOWN))) {
-// //       domeData.hpy = 0;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (!(myPS3->getButtonPress(RIGHT) || myPS3->getButtonPress(LEFT))) {
-// //       domeData.hpx = 0;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     return true;
-// //   }
-// //   if (myPS3->getButtonPress(L1) && controllerNumber == 2) {
-// //     // TODO:  Analog stick - can we granually control holo?
-// //     if (myPS3->getAnalogHat(LeftHatY) < 50) {
-// //       output += "Move Holo Up\r\n";
-// //       domeData.hpy = 30;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getAnalogHat(LeftHatY) > 200) {
-// //       output += "Move Holo Down\r\n";
-// //       domeData.hpy = 150;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getAnalogHat(LeftHatX) < 50) {
-// //       output += "Move Holo Left\r\n";
-// //       domeData.hpx = 30;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (myPS3->getAnalogHat(LeftHatX) > 200) {
-// //       output += "Move Holo Right\r\n";
-// //       domeData.hpx = 150;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (!(myPS3->getAnalogHat(LeftHatY) < 50 || myPS3->getAnalogHat(LeftHatY) > 200)) {
-// //       // output += "Move Holo V-Center\r\n";
-// //       domeData.hpy = 0;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     if (!(myPS3->getAnalogHat(LeftHatX) < 50 || myPS3->getAnalogHat(LeftHatX) > 200)) {
-// //       // output += "Move Holo H-Center\r\n";
-// //       domeData.hpx = 0;
-// //       domeData.dsp = 100;
-// //       ET.sendData();
-// //     }
-// //     return true;
-//   // }
-// //   return false;
-// // }
-// // #endif
-
-// boolean ps3Holoprojector(PS3BT *myPS3, int controllerNumber) {
-// #ifdef DOME_I2C_ADAFRUIT
-//   return adafruitPs3Holoprojector(myPS3, controllerNumber);
-// #endif
-// #if defined(DOME_SERIAL_TEECES) || defined(DOME_I2C_TEECES)
-//   return teecesPs3Holoprojector(myPS3, controllerNumber);
-// #endif
-// #ifdef DOME_TEECES
-//   // return adafruitPs3Holoprojector(myPS3, controllerNumber);
-// #endif
-//   return false;
-// }
-
-// void moveHoloServo(int pwmPIN, int pulse) {
-//   domePwm2.setPWM(pwmPIN, 0, pulse);
-// }
-
-// void holoLightFlicker(int pwmPINred, int pwmPINgreen, int pwmPINblue) {
-//   int flicker = random(4096);
-//   domePwm2.setPWM(pwmPINred, 0, flicker*0.75);
-//   domePwm2.setPWM(pwmPINgreen, 0, flicker*0.75);
-//   domePwm2.setPWM(pwmPINblue, 0, random(4096));
-// }
-
-// void holoLightsOff() {
-//   pixels.clear();
-// }
-
-// void holoLightsOn() {
-//   pixels.fill(holoColor, 0, NUMPIXELS);
-//   pixels.show();   // Send the updated pixel colors to the hardware.
-// }
-
-// void randomHoloMovement(int holoprojector) {
-//   currentMillis = millis();
-
-// //   switch (holoprojector) {
-// //     case HOLO_FRONT:   
-// //         holoFrontRandomTime = currentMillis + random(HOLO_DELAY);
-// //         //TODO:  Determine range of Holoprojector X/Y better
-// //             //hpY=random(80,120);
-// //             //hpX=random(80,120); 
-// //         moveHoloServo(HOLO_FRONT_X_PWM_PIN, random(HOLO_FRONT_X_SERVO_MIN,HOLO_FRONT_X_SERVO_MAX));
-// //         moveHoloServo(HOLO_FRONT_Y_PWM_PIN, random(HOLO_FRONT_Y_SERVO_MIN,HOLO_FRONT_Y_SERVO_MAX));
-// //         int ledState = random(1,10);
-// //         switch(ledState) {
-// //           case 0:
-// //           case 1:
-// //           case 2:
-// //           case 3:
-// //               holoLightFrontStatus = HOLO_LED_OFF;
-// //               holoLightsOff();
-// //               break;
-// //           case 4:
-// //           case 5:
-// //           case 6:
-// //           case 7:
-// //               holoLightFrontStatus = HOLO_LED_ON;
-// //               holoLightsOn();
-// //               break;
-// //           default:
-// //               holoLightFrontStatus = HOLO_LED_FLICKER;
-// //               break;
-// //         }
-// //       }
-// //       if (holoLightFrontStatus == HOLO_LED_FLICKER) {
-// //           holoLightFlicker(HOLO_FRONT_RED_PWM_PIN, HOLO_FRONT_GREEN_PWM_PIN, HOLO_FRONT_BLUE_PWM_PIN);
-// //       }        
-// //       break;
-// //     case HOLO_BACK:
-// //       if (currentMillis > holoBackRandomTime) {  
-// //         holoBackRandomTime = currentMillis + random(HOLO_DELAY*1.5);
-// //         //TODO:  Determine range of Holoprojector X/Y better
-// //             //hpY=random(80,120);
-// //             //hpX=random(80,120); 
-// //         moveHoloServo(HOLO_BACK_X_PWM_PIN, random(HOLO_BACK_X_SERVO_MIN,HOLO_BACK_X_SERVO_MAX));
-// //         moveHoloServo(HOLO_BACK_Y_PWM_PIN, random(HOLO_BACK_Y_SERVO_MIN,HOLO_BACK_Y_SERVO_MAX));
-// //         int ledState = random(1,10);
-// //         switch(ledState) {
-// //           case 0:
-// //           case 1:
-// //           case 2:
-// //           case 3:
-// //           case 4:
-// //             holoLightBackStatus = HOLO_LED_OFF;
-// //             holoLightsOff();
-// //             break;
-// //           case 5:
-// //           case 6:
-// //           case 7:
-// //           case 8:
-// //             holoLightBackStatus = HOLO_LED_ON;
-// //             holoLightsOn();
-// //             break;
-// //           default:
-// //             holoLightBackStatus = HOLO_LED_FLICKER;
-// //             break;
-// //         }
-// //       }
-// //       if (holoLightBackStatus == HOLO_LED_FLICKER) {
-// //         holoLightFlicker(HOLO_BACK_RED_PWM_PIN, HOLO_BACK_GREEN_PWM_PIN, HOLO_BACK_BLUE_PWM_PIN);
-// //       }        
-// //       break;
-// //     case HOLO_TOP:  
-// //       if (currentMillis > holoTopRandomTime) {  
-// //         holoTopRandomTime = currentMillis + random(HOLO_DELAY*1.5);
-// //         //TODO:  Determine range of Holoprojector X/Y better
-// //             //hpY=random(80,120);
-// //             //hpX=random(80,120); 
-// //         moveHoloServo(HOLO_TOP_X_PWM_PIN, random(HOLO_TOP_X_SERVO_MIN,HOLO_TOP_X_SERVO_MAX));
-// //         moveHoloServo(HOLO_TOP_Y_PWM_PIN, random(HOLO_TOP_Y_SERVO_MIN,HOLO_TOP_Y_SERVO_MAX));
-// //         int ledState = random(1,10);
-// //         switch(ledState) {
-// //           case 0:
-// //           case 1:
-// //           case 2:
-// //           case 3:
-// //           case 4:
-// //           case 5:
-// //             holoLightTopStatus = HOLO_LED_OFF;
-// //             holoLightsOff();
-// //             break;
-// //           case 6:
-// //           case 7:
-// //           case 8:
-// //             holoLightTopStatus = HOLO_LED_ON;
-// //             holoLightsOn();
-// //             break;
-// //           default:
-// //             holoLightTopStatus = HOLO_LED_FLICKER;
-// //             break;
-// //         }
-// //       }
-// //       if (holoLightTopStatus == HOLO_LED_FLICKER) {
-// //         holoLightFlicker(HOLO_TOP_RED_PWM_PIN, HOLO_TOP_GREEN_PWM_PIN, HOLO_TOP_BLUE_PWM_PIN);
-// //       }        
-// //       break;
-// //   }
-// }
-
-// void holoprojector() {
-//   // boolean isFrontHoloActivelyControlled = false;
-//   // if (PS3Nav->PS3NavigationConnected) {
-//   //   if (ps3Holoprojector(PS3Nav,1)) {
-//   //     isFrontHoloActivelyControlled = true;
-//   //   }
-//   // }
-//   if (PS3Nav2->PS3NavigationConnected) {
-//     if (ps3Holoprojector(PS3Nav2,2)) {
-//       // isFrontHoloActivelyControlled = true;
-//     }
-//   }
-//   // if (!isFrontHoloActivelyControlled) {
-//     // randomHoloMovement(HOLO_FRONT);
-//   // }
-//   // randomHoloMovement(HOLO_BACK);
-//   // randomHoloMovement(HOLO_TOP);
-// }  
-// =======================================================================================
-// //////////////////////////END: Holo Functions//////////////////////////////////////////
-// =======================================================================================
-#pragma endregion
-
 #pragma region SoundFunctions
-// =======================================================================================
-// //////////////////////////Sound Functions//////////////////////////////////////////////
-// =======================================================================================
+
 void processSoundCommand(SoundCommand soundCommand) {
   #ifdef DIYABLES_MP3_PLAYER
     // only need cases for non-numeric soundCommands, if track numbers match soundCommand value
@@ -2073,80 +1544,80 @@ void ps3soundControl(PS3BT* myPS3, int controllerNumber) {
     case 1:
       if (!(myPS3->getButtonPress(L1) || myPS3->getButtonPress(L2) || myPS3->getButtonPress(PS))) {
         if (myPS3->getButtonClick(UP)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: UP");
-          // Serial.println("play sound 001");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: UP");
+            // Serial.println("play sound 001");
+          #endif
           processSoundCommand(WHISTLE);
         } else if (myPS3->getButtonClick(RIGHT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: RIGHT");
-          // Serial.println("play sound 002");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: RIGHT");
+            // Serial.println("play sound 002");
+          #endif
           processSoundCommand(BEEP);
         } else if (myPS3->getButtonClick(DOWN)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: DOWN");
-          // Serial.println("play sound 003");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: DOWN");
+            // Serial.println("play sound 003");
+          #endif
           processSoundCommand(CHORTLE);
         } else if (myPS3->getButtonClick(LEFT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: LEFT");
-          // Serial.println("play sound 004");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: LEFT");
+            // Serial.println("play sound 004");
+          #endif
           processSoundCommand(WHISTLE);
         }
       } else if (myPS3->getButtonPress(L1)) {
         if (myPS3->getButtonClick(UP)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L1 + UP");
-          // Serial.println("play sound 005");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L1 + UP");
+            // Serial.println("play sound 005");
+          #endif
           processSoundCommand(FIVE);
         } else if (myPS3->getButtonClick(RIGHT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L1 + RIGHT");
-          // Serial.println("play sound 006");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L1 + RIGHT");
+            // Serial.println("play sound 006");
+          #endif
           processSoundCommand(SIX);
         } else if (myPS3->getButtonClick(DOWN)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L1 + DOWN");
-          // Serial.println("play sound 007");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L1 + DOWN");
+            // Serial.println("play sound 007");
+          #endif
           processSoundCommand(SEVEN);
         } else if (myPS3->getButtonClick(LEFT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L1 + LEFT");
-          // Serial.println("play sound 008");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L1 + LEFT");
+            // Serial.println("play sound 008");
+          #endif
           processSoundCommand(EIGHT);
         }
       } else if (myPS3->getButtonPress(L2)) {
         if (myPS3->getButtonClick(UP)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L2 + UP");
-          // Serial.println("play sound 009");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L2 + UP");
+            // Serial.println("play sound 009");
+          #endif
           processSoundCommand(NINE);
         } else if (myPS3->getButtonClick(RIGHT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L2 + RIGHT");
-          // Serial.println("play sound 010");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L2 + RIGHT");
+            // Serial.println("play sound 010");
+          #endif
           processSoundCommand(TEN);
         } else if (myPS3->getButtonClick(DOWN)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: :L2 + DOWN");
-          // Serial.println("play sound 011");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: :L2 + DOWN");
+            // Serial.println("play sound 011");
+          #endif
           processSoundCommand(ELEVEN);
         } else if (myPS3->getButtonClick(LEFT)) {
-#ifdef SHADOW_DEBUG
-          Serial.println("Left controller: L2 + LEFT");
-          // Serial.println("play sound 012");
-#endif
+          #ifdef SHADOW_DEBUG
+            Serial.println("Left controller: L2 + LEFT");
+            // Serial.println("play sound 012");
+          #endif
           processSoundCommand(TWELVE);
         }
       }
@@ -2246,9 +1717,7 @@ void mp3_command(int8_t command, int16_t dat1, int16_t dat2) {
     mp3.write(frame[i]);
   }
 }
-// =======================================================================================
-// //////////////////////////END: Sound Functions/////////////////////////////////////////
-// =======================================================================================
+
 #pragma endregion
 
 // #ifdef TEST_CONROLLER
