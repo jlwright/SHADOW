@@ -1,10 +1,13 @@
 // =======================================================================================
+// ///////////////////////// Sound Variables /////////////////////////////////////////////
+// =======================================================================================
+// =======================================================================================
 // ///////////////////////// Sound Functions /////////////////////////////////////////////
 // =======================================================================================
 #pragma region SoundFunctions
 
 void processSoundCommand(SoundCommand soundCommand) {
-  #ifdef DIYABLES_MP3_PLAYER
+  // #ifdef DIYABLES_MP3_PLAYER
     // only need cases for non-numeric soundCommands, if track numbers match soundCommand value
     switch (soundCommand) {
       case VOL_UP:
@@ -58,7 +61,7 @@ void processSoundCommand(SoundCommand soundCommand) {
         mp3_command(CMD_PLAY_W_INDEX,  (int16_t)0, (int16_t)soundCommand);
         break;
     }
-  #endif
+  // #endif
 }
 
 void ps3soundControl(PS3BT* myPS3, int controllerNumber) {

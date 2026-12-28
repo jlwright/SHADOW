@@ -1,5 +1,20 @@
 // =======================================================================================
-// ///////////////////////// Process PS3 Controller Fault Detection //////////////////////
+// ///////////////////////// PS3 Controller Variables ////////////////////////////////////
+// =======================================================================================
+//Used for PS3 Fault Detection
+uint32_t msgLagTime = 0;
+uint32_t lastMsgTime = 0;
+uint32_t currentTime = 0;
+uint32_t lastLoopTime = 0;
+int badPS3Data = 0;
+
+boolean isPS3NavigatonInitialized = false;
+boolean isSecondaryPS3NavigatonInitialized = false;
+boolean isDriveStickEnabled = true;
+boolean isDomeStickEnabled = true;
+
+// =======================================================================================
+// ///////////////////////// PS3 Controller Functions ////////////////////////////////////
 // =======================================================================================
 #pragma region ControllerFunctions
 
@@ -156,7 +171,7 @@ boolean criticalFaultDetect(PS3BT* myPS3, int controllerNumber) {
       } else if (!isFootMotorStopped) {
         #ifdef SHADOW_DEBUG
           output += "No Connected Controllers were found\r\n";
-          output += "Shuting downing motors, and watching for a new PS3 message\r\n";
+          output += "Shutting down motors, and watching for a new PS3 message\r\n";
         #endif
         stopFeet();
         SyR->stop();

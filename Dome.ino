@@ -1,4 +1,18 @@
 // =======================================================================================
+// ///////////////////////// Dome Variables //////////////////////////////////////////////
+// =======================================================================================
+boolean isAutomateDomeOn = false;
+boolean isDomeMotorStopped = true;
+boolean executingCommand = false;
+int domeTurnDirection = 1;            // 1 = positive turn, -1 negative turn
+float domeTargetPosition = 0;         // (0 - 359) - degrees in a circle, 0 = home
+unsigned long domeStopTurnTime = 0;   // millis() when next turn should stop
+unsigned long domeStartTurnTime = 0;  // millis() when next turn should start
+int domeStatus = 0;                   // 0 = stopped, 1 = prepare to turn, 2 = turning
+unsigned long automateMillis = 0;
+long previousDomeMillis = millis();
+
+// =======================================================================================
 // ///////////////////////// Dome Functions //////////////////////////////////////////////
 // =======================================================================================
 #pragma region DomeFunctions
