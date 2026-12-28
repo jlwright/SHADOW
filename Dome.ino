@@ -3,7 +3,7 @@
 // =======================================================================================
 boolean isAutomateDomeOn = false;
 boolean isDomeMotorStopped = true;
-boolean executingCommand = false;
+boolean isExecutingDomeCommand = false;
 int domeTurnDirection = 1;            // 1 = positive turn, -1 negative turn
 float domeTargetPosition = 0;         // (0 - 359) - degrees in a circle, 0 = home
 unsigned long domeStopTurnTime = 0;   // millis() when next turn should stop
@@ -16,6 +16,35 @@ long previousDomeMillis = millis();
 // ///////////////////////// Dome Functions //////////////////////////////////////////////
 // =======================================================================================
 #pragma region DomeFunctions
+
+void rotateDome(int domeRotationSpeed, String message) {
+  currentMillis = millis();
+  if ((!isDomeMotorStopped || domeRotationSpeed != 0) &&
+     ((currentMillis - previousDomeMillis) > (2 * serialLatency))) {
+    #ifdef SHADOW_VERBOSE
+      output += "DEBUG:  Dome Rotation called by: ";
+      output += message;
+      if (domeRotationSpeed < 0) {
+        output += "  Spinning Dome Left at speed: ";
+      } else if (domeRotationSpeed > 0) {
+        output += "  Spinning Dome Right at speed: ";
+      } else {
+        output += "  Stopping Dome Spin speed: ";
+      }
+      output += domeRotationSpeed;
+      output += "\r\n";
+    #endif
+
+    if (domeRotationSpeed != 0) {
+      isDomeMotorStopped = false;
+    } else {
+      isDomeMotorStopped = true;
+    }
+
+    previousDomeMillis = currentMillis;
+    SyR->motor(domeRotationSpeed);
+  }
+}
 
 int ps3DomeDrive(PS3BT* myPS3, int controllerNumber) {
   int domeRotationSpeed = 0;
@@ -61,37 +90,8 @@ void domeDrive() {
   }
 }
 
-void rotateDome(int domeRotationSpeed, String mesg) {
-  currentMillis = millis();
-  if ((!isDomeMotorStopped || domeRotationSpeed != 0) &&
-     ((currentMillis - previousDomeMillis) > (2 * serialLatency))) {
-    #ifdef SHADOW_VERBOSE
-      output += "DEBUG:  Dome Rotation called by: ";
-      output += mesg;
-      if (domeRotationSpeed < 0) {
-        output += "  Spinning Dome Left at speed: ";
-      } else if (domeRotationSpeed > 0) {
-        output += "  Spinning Dome Right at speed: ";
-      } else {
-        output += "  Stopping Dome Spin speed: ";
-      }
-      output += domeRotationSpeed;
-      output += "\r\n";
-    #endif
-
-    if (domeRotationSpeed != 0) {
-      isDomeMotorStopped = false;
-    } else {
-      isDomeMotorStopped = true;
-    }
-
-    previousDomeMillis = currentMillis;
-    SyR->motor(domeRotationSpeed);
-  }
-}
-
 void sendSerialDataToDome(DomeCommand cmdName) {
-  executingCommand = true;
+  isExecutingDomeCommand = true;
   String serialCommand = "";
 
   switch (cmdName) {
@@ -133,13 +133,13 @@ void sendSerialDataToDome(DomeCommand cmdName) {
       break;
     default:
       Serial.println("This is not a dome command");
-      executingCommand = false;
+      isExecutingDomeCommand = false;
       return;
   }
 
   // Serial.println(serialCommand);
   printAck(serialCommand);
-  executingCommand = false;
+  isExecutingDomeCommand = false;
 }
 
 void ps3DomeCommand(PS3BT* myPS3, int controllerNumber) {
@@ -178,66 +178,66 @@ void ps3DomeCommand(PS3BT* myPS3, int controllerNumber) {
       if (!(myPS3->getButtonPress(L1) || myPS3->getButtonPress(L2) || myPS3->getButtonPress(PS))) {
         if (myPS3->getButtonClick(UP)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: UP");
+            Serial.println("Right controller: UP, \r\nSending PERISCOPE command");
           #endif
           sendSerialDataToDome(PERISCOPE);
         } else if (myPS3->getButtonClick(RIGHT)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: RIGHT");
+            Serial.println("Right controller: RIGHT, \r\nSending LIFEFORMSCANNER command");
           #endif
           sendSerialDataToDome(LIFEFORMSCANNER);
         } else if (myPS3->getButtonClick(DOWN)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: DOWN");
+            Serial.println("Right controller: DOWN, \r\nSending ZAPPER command");
           #endif
           sendSerialDataToDome(ZAPPER);
         } else if (myPS3->getButtonClick(LEFT)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: LEFT");
+            Serial.println("Right controller: LEFT, \r\nSending BADMOTIVATOR command");
           #endif
           sendSerialDataToDome(BADMOTIVATOR);
         }
       } else if (myPS3->getButtonPress(L1)) {
         if (myPS3->getButtonClick(UP)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: L1 + UP");
+            Serial.println("Right controller: L1 + UP, \r\nSending LIGHTSABER command");
           #endif
           sendSerialDataToDome(LIGHTSABER);
         } else if (myPS3->getButtonClick(RIGHT)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: L1 + RIGHT");
+            Serial.println("Right controller: L1 + RIGHT, \r\nSending OVERLOAD command");
           #endif
           sendSerialDataToDome(OVERLOAD);
         } else if (myPS3->getButtonClick(DOWN)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: L1 + DOWN");
+            Serial.println("Right controller: L1 + DOWN, \r\nSending PANELWAVE command");
           #endif
           sendSerialDataToDome(PANELWAVE);
         } else if (myPS3->getButtonClick(LEFT)) {
           #ifdef SHADOW_DEBUG
-            Serial.println("Right controller: L1 + LEFT");
+            Serial.println("Right controller: L1 + LEFT, \r\nSending PANELDANCE command");
           #endif
           sendSerialDataToDome(PANELDANCE);
         }
       } else if (myPS3->getButtonPress(L2)) {
         // if (myPS3->getButtonClick(UP)) {
         //   #ifdef SHADOW_DEBUG
-        //     Serial.println("Right controller: L2 + UP");
+        //     Serial.println("Right controller: L2 + UP, \r\nSending TOGGLEMAGICPANEL command");
         //   #endif
         //   sendSerialDataToDome(TOGGLEMAGICPANEL);
         // } else if (myPS3->getButtonClick(RIGHT)) {
         //   #ifdef SHADOW_DEBUG
-        //     Serial.println("Right controller: L2 + RIGHT");
+        //     Serial.println("Right controller: L2 + RIGHT, \r\nSending TOGGLEHOLOS command");
         //   #endif
         //   sendSerialDataToDome(TOGGLEHOLOS);
         // } else if (myPS3->getButtonClick(DOWN)) {
         //   #ifdef SHADOW_DEBUG
-        //     Serial.println("Right controller: L2 + DOWN");
+        //     Serial.println("Right controller: L2 + DOWN, \r\nSending ??? command");
         //   #endif
         //   sendSerialDataToDome(10);
         // } else if (myPS3->getButtonClick(LEFT)) {
         //   #ifdef SHADOW_DEBUG
-        //    Serial.println("Right controller: L2 + LEFT");
+        //    Serial.println("Right controller: L2 + LEFT, \r\nSending ??? command");
         //   #endif
         //   sendSerialDataToDome(11);
         // }
@@ -247,7 +247,7 @@ void ps3DomeCommand(PS3BT* myPS3, int controllerNumber) {
 }
 
 void domeCommand() {
-  if ((millis() - previousDomeMillis) < (2*serialLatency)) {
+  if ((millis() - previousDomeMillis) < (2*serialLatency) || isExecutingDomeCommand) {
     return;
   }
 
@@ -260,9 +260,13 @@ void domeCommand() {
 }
 
 void printAck(String serialCommand) {
-  Serial.print("\r\n*** ");
-  Serial.print(serialCommand);
-  Serial.println(" sent to Dome board\r\n");
+  #ifdef SHADOW_DEBUG
+    output += "DEBUG: ";
+    output += serialCommand;
+    output += " sent to Dome board";
+    output += "\r\n";
+    Serial.println(output);
+  #endif
 }
 
 void automateDome() {

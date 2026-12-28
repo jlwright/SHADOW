@@ -12,7 +12,7 @@
         "X_Button": "X",
         "O_Button": "O",
         "L1": "L1",
-        "L2": "L2",
+        "L2": "speedBoost",
         "L3": "L3",
         "power": ""
     },

@@ -239,7 +239,7 @@ void mp3_command(int8_t command, int16_t dat1, int16_t dat2) {
   frame[6] = (int8_t)(dat2);      // data low byte
   frame[7] = 0xef;                // ending byte
   for (uint8_t i = 0; i < 8; i++) {
-    mp3.write(frame[i]);
+    MP3.write(frame[i]);
   }
 }
 

@@ -48,10 +48,9 @@
 // ------------------------- Drive Settings ----------------------------------------------
 const byte steeringFactor = 100; // Used for steering system speed, higher is faster
 const int drivespeed1 = 15;      // Default foot-drive speed as a percentage, 0-100
-const int drivespeed2 = 25;      // boosted foot-drive speed as a percentage, 0-100
+const int drivespeed2 = 25;      // Boosted foot-drive speed as a percentage, 0-100
 const byte turnspeed = 50;       // Recommend beginner: 40 to 50, experienced: 50+
 const byte ramping = 6;          // Lower means longer to speedup or slow down
-int footDriveSpeed = 0;      // Moved to be global to support better ramping of NPC Motors
 
 // ------------------------- Dome Settings -----------------------------------------------
 const int serialLatency = 25;    //This is a delay factor in ms to prevent Serial queueing 
@@ -67,21 +66,18 @@ const byte MAX_VOLUME = 30;
 byte vol = 20; // Default volume
 
 // ------------------------- Utility Arm Settings ----------------------------------------
-const int utilArmOpenPos = 140; // variable to store the servo Opened position 
-const int utilArmClosedPos = 0; // variable to store the servo closed position 
+const int utilArmOpenPos = 140; // Variable to store the servo Opened position 
+const int utilArmClosedPos = 0; // Variable to store the servo closed position 
 const byte UTIL_ARM_TOP = 1;
 const byte UTIL_ARM_BOTTOM = 2;
 
 // ------------------------- Controller Settings ----------------------------------------
 const byte driveDeadBandRange = 10; // Used to set the Sabertooth DeadZone for foot motors
-
 // For controllers that centering problems, use the lowest number with no drift
 const byte joystickFootDeadZoneRange = 15;
 const byte joystickDomeDeadZoneRange = 20;
 
 #pragma endregion
-
-
 
 // =======================================================================================
 // ///////////////////////// Constants ///////////////////////////////////////////////////
@@ -143,10 +139,10 @@ String BluetoothDongle = "00:15:83:E4:2B:8D"; // TRENDnet TBW-107UB dongle MAC
 String PS3MoveNavigatonPrimaryMAC = "04:76:6E:E9:1B:0C"; // left hand controller MAC
 String PS3MoveNavigatonSecondaryMAC = "00:07:04:05:04:EA"; // right hand controller MAC
 
-CytronMD footMotorLeft(PWM_DIR,PIN_FOOT_MOTOR_LEFT_AN1,PIN_FOOT_MOTOR_LEFT_IN1);  // PWM 1 = Pin 3 (AN1), DIR 1 = Pin 6 (IN1)
-CytronMD footMotorRight(PWM_DIR,PIN_FOOT_MOTOR_RIGHT_AN2,PIN_FOOT_MOTOR_RIGHT_IN2); // PWM 2 = Pin 2 (AN2), DIR 2 = Pin 5 (IN2)
+CytronMD FootMotorLeft(PWM_DIR,PIN_FOOT_MOTOR_LEFT_AN1,PIN_FOOT_MOTOR_LEFT_IN1);  // PWM 1 = Pin 3 (AN1), DIR 1 = Pin 6 (IN1)
+CytronMD FootMotorRight(PWM_DIR,PIN_FOOT_MOTOR_RIGHT_AN2,PIN_FOOT_MOTOR_RIGHT_IN2); // PWM 2 = Pin 2 (AN2), DIR 2 = Pin 5 (IN2)
 Sabertooth *SyR = new Sabertooth(SYREN_ADDR, Serial2); // declare Syren object
-SoftwareSerial mp3(ARDUINO_RX1, ARDUINO_TX1); // Serial1 (RX1, TX1)
+SoftwareSerial MP3(ARDUINO_RX1, ARDUINO_TX1); // Serial1 (RX1, TX1)
 USB Usb;
 //USBHub Hub1(&Usb); // Some dongles have a hub inside
 BTD Btd(&Usb); // You have to create the Bluetooth Dongle instance like so
@@ -175,66 +171,74 @@ long currentMillis = millis();
 
 void setup() {
   Serial.begin(115200); // Debug Serial for use with USB Debugging
-  Serial.println("Serial started at 115200 baud");
-  while (!Serial);
+  while (!Serial); // Wait for Serial to start
+  #ifdef SHADOW_DEBUG
+    Serial.println("Serial started at 115200 baud");
+  #endif
+  
   if (Usb.Init() == -1) {
       Serial.println(("OSC did not start"));
       while (1); //halt
   }
+  #ifdef SHADOW_DEBUG
+    Serial.println(("Bluetooth Library Started"));
+  #endif
 
-  Serial.println(("Bluetooth Library Started"));
   output.reserve(200); // Reserve 200 bytes for the output string
 
-  //Setup for PS3
+  // Setup for PS3
   PS3Nav->attachOnInit(onInitPS3Nav);
   PS3Nav2->attachOnInit(onInitPS3Nav2);
-
-  //Setup for Serial1 - Sound 
-  // Serial1.begin(SOUND_BAUD_RATE);
-  // while (!Serial1); // wait for Serial1 to begin
-  // Serial.println(("Serial1 started for SOUND"));
+/*
+  // Setup for Serial1 - Sound 
+  Serial1.begin(SOUND_BAUD_RATE);
+  while (!Serial1); // wait for Serial1 to begin
+  #ifdef SHADOW_DEBUG
+    Serial.println(("Serial1 started for SOUND"));
+  #endif
   
-  // #ifdef DIYABLES_MP3_PLAYER
-  mp3.begin(SOUND_BAUD_RATE); // start SoftwareSerial object for MP3 board
-  mp3_command(CMD_SEL_DEV, (int16_t)0, DEV_TF); // select the TF card
-  // #endif
+  #ifdef DIYABLES_MP3_PLAYER
+    MP3.begin(SOUND_BAUD_RATE); // start SoftwareSerial object for MP3 board
+    mp3_command(CMD_SEL_DEV, (int16_t)0, DEV_TF); // select the TF card
+  #endif
 
-  //Setup for Serial2 - Syren Motor Controller 
-  // Serial2.begin(SYREN_BAUD_RATE);
-  // while (!Serial2); // wait for Serial2 to start
-  // Serial.println(("Serial2 started for SYREN"));
+  // Setup for Serial2 - Syren Motor Controller 
+  Serial2.begin(SYREN_BAUD_RATE);
+  while (!Serial2); // wait for Serial2 to start
+  #ifdef SHADOW_DEBUG
+    Serial.println(("Serial2 started for SYREN"));
+  #endif
 
-  // SyR->autobaud();
-  // SyR->setTimeout(300); // multiples of 100ms
+  SyR->autobaud();
+  SyR->setTimeout(300); // multiples of 100ms
 
-  // Setup for Serial3 - Dome Communication
-  // Serial3.begin(DOME_COMMUNICATION_BAUD_RATE);
-  // while (!Serial3); // wait for Serial3 to start
-  // Serial.println(("Serial3 started for DOME COMMUNICATION"));
+  Setup for Serial3 - Dome Communication
+  Serial3.begin(DOME_COMMUNICATION_BAUD_RATE);
+  while (!Serial3); // wait for Serial3 to start
+  #ifdef SHADOW_DEBUG
+    Serial.println(("Serial3 started for DOME COMMUNICATION"));
+  #endif
+  */
 
-  Serial.println("setting footMotor speeds to 0");
-  footMotorLeft.setSpeed(0); //-255 (full reverse), 0 (stop), 255 (full forward)
-  footMotorRight.setSpeed(0);
-
+  Serial.println("Setting FootMotor speeds to 0");
   stopFeet();
-
-  // Setup for Utility Arm Servo's    
-  UtilArmTopServo.attach(UTILITY_ARM_TOP_PIN);  
-  UtilArmBottomServo.attach(UTILITY_ARM_BOTTOM_PIN);
-  closeUtilArm(UTIL_ARM_TOP);
-  closeUtilArm(UTIL_ARM_BOTTOM);  
+  
+  // UtilArmTopServo.attach(UTILITY_ARM_TOP_PIN);  
+  // UtilArmBottomServo.attach(UTILITY_ARM_BOTTOM_PIN);
+  // closeUtilArm(UTIL_ARM_TOP);
+  // closeUtilArm(UTIL_ARM_BOTTOM);  
 }
 
 void loop() {
   Serial.println("start loop");
   initAndroidTerminal();
   
-  //Useful to enable with serial console when having controller issues.
+  // Useful to enable with serial console when having controller issues.
   #ifdef TEST_CONTROLLER
     testPS3Controller();
   #endif
   
-  //TODO: this block if for testing sound, remove it later
+  // TODO: this block if for testing sound, remove it later
   // for (int i = 1; i <= 16; i++) {
   //   Serial.print("Playing sound - ");
   //   Serial.println(i);
@@ -244,46 +248,58 @@ void loop() {
 
 //  if ( !readUSB() ) {
 //    // Fault condition, do NOT process any controller data
+//     #ifdef SHADOW_DEBUG
+//       Serial.println(("USB read failed"));
+//     #endif
 //    return;
 //  }
-  //LOOP through functions from highest to lowest priority.
-  // footMotorDrive();
-  Serial.println("footMotorLeft = 5, footMotorRight = 5");
-  footMotorLeft.setSpeed(25);
-  footMotorRight.setSpeed(25);
+
+  Serial.println("FootMotorLeft = 5, FootMotorRight = 5");
+  FootMotorLeft.setSpeed(25);
+  FootMotorRight.setSpeed(25);
   delay(1000);
 
   // Stop both motors
-  Serial.println("footMotorLeft = 0, footMotorRight = 0");
-  footMotorLeft.setSpeed(0);
-  footMotorRight.setSpeed(0);
+  Serial.println("FootMotorLeft = 0, FootMotorRight = 0");
+  FootMotorLeft.setSpeed(0);
+  FootMotorRight.setSpeed(0);
   delay(1000);
 
   // Run Motor 1 forward and Motor 2 backward (spin in place)
-  Serial.println("footMotorLeft = 5, footMotorRight = -5");
-  footMotorLeft.setSpeed(25);
-  footMotorRight.setSpeed(-25);
+  Serial.println("FootMotorLeft = 5, FootMotorRight = -5");
+  FootMotorLeft.setSpeed(25);
+  FootMotorRight.setSpeed(-25);
   delay(1000);
 
   // Stop both motors
-  Serial.println("footMotorLeft = 0, footMotorRight = 0");
-  footMotorLeft.setSpeed(0);
-  footMotorRight.setSpeed(0);
+  Serial.println("FootMotorLeft = 0, FootMotorRight = 0");
+  FootMotorLeft.setSpeed(0);
+  FootMotorRight.setSpeed(0);
   delay(3000);
+
+  // LOOP through functions from highest to lowest priority.
+  // footMotorDrive();
 
   // TODO: Can this second !readUSB() be removed?
 //  if ( !readUSB() ) {
+//    // Fault condition, do NOT process any controller data
+//     #ifdef SHADOW_DEBUG
+//       Serial.println(("USB read failed"));
+//     #endif
 //    return;
 //  }
-  
-  // automateDome();
+
+  // if (isAutomateDomeOn) {
+  //   automateDome();
+  // }
   // domeDrive();
   // domeCommand();
+  // soundControl();
   // utilityArms();
   // holoprojector();
   // toggleSettings();
-  // soundControl();
   // flashCoinSlotLEDs();
+
   flushAndroidTerminal(); // 'output' variable is printed here then set to empty string
 }
 
