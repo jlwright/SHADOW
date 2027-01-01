@@ -45,6 +45,12 @@
 // =======================================================================================
 // Make adjustments to these settings to customize droid behavior.
 #pragma region UserSettings
+
+#define SHADOW_DEBUG       // uncomment this for console DEBUG output
+#define SHADOW_VERBOSE     // uncomment this for console VERBOSE output
+// #define BLUETOOTH_SERIAL     // uncomment this for console output via bluetooth.
+// #define TEST_CONTROLLER   // Support coming soon
+
 // ------------------------- Drive Settings ----------------------------------------------
 const byte steeringFactor = 100; // Used for steering system speed, higher is faster
 const int drivespeed1 = 15;      // Default foot-drive speed as a percentage, 0-100
@@ -83,11 +89,6 @@ const byte joystickDomeDeadZoneRange = 20;
 // ///////////////////////// Constants ///////////////////////////////////////////////////
 // =======================================================================================
 #pragma region Constants
-
-#define SHADOW_DEBUG       // uncomment this for console DEBUG output
-#define SHADOW_VERBOSE     // uncomment this for console VERBOSE output
-// #define BLUETOOTH_SERIAL     // uncomment this for console output via bluetooth.
-// #define TEST_CONTROLLER   // Support coming soon
 
 // ------------------------- Dome Motor Constants ----------------------------------------
 #define SYREN_ADDR 129     // Serial Address for Dome Syren
