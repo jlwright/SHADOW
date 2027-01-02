@@ -57,13 +57,12 @@
 //                          User Settings
 // ---------------------------------------------------------------------------------------
 
-//Primary Controller bound to Gmyle Class 1 Adapter 
-//String PS3MoveNavigatonPrimaryMAC = "04:76:6E:87:B0:F5"; //If using multiple controlers, designate a primary
+String BluetoothDongle = "00:15:83:E4:2B:8D"; // TRENDnet TBW-107UB dongle MAC
+String PS3MoveNavigatonPrimaryMAC = "04:76:6E:E9:1B:0C"; // left hand controller MAC
+String PS3MoveNavigatonSecondaryMAC = "00:07:04:05:04:EA"; // right hand controller MAC
 
-//Primary Controller bound to Parani UD-100 
-String PS3MoveNavigatonPrimaryMAC = "00:07:04:05:EA:DF"; //If using multiple controlers, designate a primary
-
-#define FOOT_CONTROLLER 1 //0 for Sabertooth Serial or 1 for individual R/C output (for Q85/NEO motors with 1 controller for each foot, or Sabertooth Mode 2 Independant Mixing)
+#define FOOT_CONTROLLER 0 //0 for Sabertooth Serial or 
+                          //1 for individual R/C output (for Q85/NEO motors with 1 controller for each foot, or Sabertooth Mode 2 Independant Mixing)
 
 byte drivespeed1 = 25;   //set these 3 to whatever speeds work for you. 0-stop, 127-full speed.
 byte drivespeed2 = 65;  //Recommend beginner: 50 to 75, experienced: 100 to 127, I like 100.
@@ -122,7 +121,6 @@ int motorControllerBaudRate = 9600; // Set the baud rate for the Syren motor con
 
 //#define EXTRA_SOUNDS
 
-
 // ---------------------------------------------------------------------------------------
 //                          Dome Control System
 // ---------------------------------------------------------------------------------------
@@ -130,9 +128,6 @@ int motorControllerBaudRate = 9600; // Set the baud rate for the Syren motor con
 #define DOME_I2C_ADAFRUIT       //Current SHADOW configuration used with R-Series Logics
 //#define DOME_SERIAL_TEECES    //Original system tested with SHADOW
 //#define DOME_I2C_TEECES       //Untested Nov 2014
-
-
-
 
 // ---------------------------------------------------------------------------------------
 //                          Utility Arm Settings
@@ -166,7 +161,6 @@ const int UTIL_ARM_BOTTOM = 2;
 int COIN_SLOT_LED_PINS[] = { 47, 48, 49 }; // LED pins to use.
 long nextCoinSlotLedFlash[numberOfCoinSlotLEDs]; // Array indicating which LED to flash next.
 int coinSlotLedState[numberOfCoinSlotLEDs]; // Array indicating the state of the LED's.
-
 
 // ---------------------------------------------------------------------------------------
 //                          Libraries
@@ -215,7 +209,6 @@ CFSoundIII cfSound;
 //#ifdef  SOUND_RASBERRYPI
 //TODO:add Raspberry Pi Sound support
 //#endif
-
 
 // ---------------------------------------------------------------------------------------
 //                          Variables
