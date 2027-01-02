@@ -136,6 +136,7 @@ const int UTIL_ARM_BOTTOM = 2;
 // ---------------------------------------------------------------------------------------
 // ///////////////////////// Variables ///////////////////////////////////////////////////
 // ---------------------------------------------------------------------------------------
+#pragma region Variables
 
 #if FOOT_CONTROLLER == 0
   Sabertooth *ST=new Sabertooth(SABERTOOTH_ADDR, Serial2);
@@ -160,6 +161,8 @@ long currentMillis = millis();
 int serialLatency = 25; // This is a delay factor in ms to prevent queueing of the Serial data.
                         // 25ms seems appropriate for HardwareSerial
                         // Values of 50ms or larger are needed for Softare Emulation
+
+#pragma endregion
 
 // =======================================================================================
 // ///////////////////////// Main Program ////////////////////////////////////////////////
