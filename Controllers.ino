@@ -3,6 +3,16 @@
 // =======================================================================================
 #pragma region ControllerVariables
 
+uint32_t msgLagTime = 0;
+uint32_t lastMsgTime = 0;
+uint32_t currentTime = 0;
+uint32_t lastLoopTime = 0;
+int badPS3Data = 0;
+
+boolean isPS3NavigatonInitialized = false;
+boolean isSecondaryPS3NavigatonInitialized = false;
+boolean isDriveStickEnabled = true;
+boolean isDomeStickEnabled = true;
 
 #pragma endregion
 

@@ -1,4 +1,53 @@
-#ifdef DOME_I2C_ADAFRUIT
+#include <Wire.h>
+#include <Adafruit_PWMServoDriver.h>
+
+int holoLightFrontStatus = 0;
+int holoLightBackStatus = 0;
+int holoLightTopStatus = 0;
+uint32_t holoFrontRandomTime = 0;
+uint32_t holoBackRandomTime = 0;
+uint32_t holoTopRandomTime = 0;
+Adafruit_PWMServoDriver domePWM = Adafruit_PWMServoDriver();
+
+const int HOLO_FRONT = 1;
+const int HOLO_BACK = 2;
+const int HOLO_TOP = 3;
+const int HOLO_DELAY = 20000;
+const int PWM_OFF = 4095;
+
+const int HOLO_FRONT_RED_PWM_PIN = 0;
+const int HOLO_FRONT_GREEN_PWM_PIN = 1;
+const int HOLO_FRONT_BLUE_PWM_PIN = 2;
+const int HOLO_FRONT_X_PWM_PIN = 3;
+const int HOLO_FRONT_Y_PWM_PIN = 4;
+const int HOLO_BACK_RED_PWM_PIN = 5;
+const int HOLO_BACK_GREEN_PWM_PIN = 6;
+const int HOLO_BACK_BLUE_PWM_PIN = 7;
+const int HOLO_BACK_X_PWM_PIN = 8;
+const int HOLO_BACK_Y_PWM_PIN = 9;
+const int HOLO_TOP_X_PWM_PIN = 10;
+const int HOLO_TOP_Y_PWM_PIN = 11;
+const int HOLO_TOP_RED_PWM_PIN = 12;
+const int HOLO_TOP_GREEN_PWM_PIN = 13;
+const int HOLO_TOP_BLUE_PWM_PIN = 14;
+
+const int HOLO_SERVO_CTR = 300;
+const int HOLO_FRONT_X_SERVO_MIN = 265;
+const int HOLO_FRONT_X_SERVO_MAX = 315;
+const int HOLO_FRONT_Y_SERVO_MIN = 250;
+const int HOLO_FRONT_Y_SERVO_MAX = 330;
+const int HOLO_BACK_X_SERVO_MIN = 275;
+const int HOLO_BACK_X_SERVO_MAX = 325;
+const int HOLO_BACK_Y_SERVO_MIN = 250;
+const int HOLO_BACK_Y_SERVO_MAX = 350;
+const int HOLO_TOP_X_SERVO_MIN = 275;
+const int HOLO_TOP_X_SERVO_MAX = 325;
+const int HOLO_TOP_Y_SERVO_MIN = 250;
+const int HOLO_TOP_Y_SERVO_MAX = 350;
+const int HOLO_LED_OFF = 0;
+const int HOLO_LED_ON = 1;
+const int HOLO_LED_FLICKER = 2;
+
 boolean adafruitPs3Holoprojector(PS3BT *myPS3 = PS3Nav, int controllerNumber = 1) {
   ////turn hp light on & off
   if (!(myPS3->getButtonPress(PS)) && myPS3->getButtonClick(L3)) {
@@ -82,7 +131,6 @@ boolean adafruitPs3Holoprojector(PS3BT *myPS3 = PS3Nav, int controllerNumber = 1
   }
   return false;
 }
-#endif
 
 #if defined(DOME_SERIAL_TEECES) || defined(DOME_I2C_TEECES)
 boolean teecesPs3Holoprojector(PS3BT *myPS3 = PS3Nav, int controllerNumber = 1) {

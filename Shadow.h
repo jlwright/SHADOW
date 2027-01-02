@@ -41,4 +41,20 @@ enum SoundCommand {
 #define MAX_VOLUME 30
 #define MIN_VOLUME 0
 
+extern byte vol;
+extern boolean isFootMotorStopped;
+extern byte isAutomateDomeOn;
+
+extern Servo UtilArmTopServo;
+extern Servo UtilArmBottomServo;
+
+#define numberOfCoinSlotLEDs 3
+extern int COIN_SLOT_LED_PINS[numberOfCoinSlotLEDs];
+extern long nextCoinSlotLedFlash[numberOfCoinSlotLEDs];
+extern int coinSlotLedState[numberOfCoinSlotLEDs];
+
+#ifdef DOME_I2C_ADAFRUIT
+extern Adafruit_PWMServoDriver domePWM;
+#endif
+
 #endif

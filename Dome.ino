@@ -1,4 +1,45 @@
 // =======================================================================================
+// ///////////////////////// Dome Variables //////////////////////////////////////////////
+// =======================================================================================
+#pragma region DomeVariables
+
+byte isAutomateDomeOn = false;
+boolean isExecutingDomeCommand = false;
+String holoColor = "";
+boolean isDomeMotorStopped = true;
+
+int domeTurnDirection = 1;
+float domeTargetPosition = 0;
+unsigned long domeStopTurnTime = 0;
+unsigned long domeStartTurnTime = 0;
+int domeStatus = 0;
+long previousDomeMillis = millis();
+
+#ifdef DOME_SERIAL_TEECES    
+  EasyTransfer ET;
+#endif
+
+#ifdef DOME_I2C_TEECES    
+  EasyTransferI2C ET;
+#endif
+
+#if defined(DOME_SERIAL_TEECES) || defined(DOME_I2C_TEECES)
+  struct SEND_DATA_STRUCTURE
+  {
+    //put your variable definitions here for the data you want to send
+    //THIS MUST BE EXACTLY THE SAME ON THE OTHER ARDUINO
+    int hpx; // hp movement
+    int hpy; // hp movement
+    int hpl; // hp light
+    int hpa; // hp automation
+    int dsp; // 100=no change, 0=random, 1=alarm, 4=whistle, 5=leia, 6=short circut, 10=EQ, 11=alarm2,
+  };         // 21=speed1, 22=speed2, 23=speed3, 24=logics+, 25=logics-
+  SEND_DATA_STRUCTURE domeData;//give a name to the group of data
+#endif 
+
+#pragma endregion
+
+// =======================================================================================
 // ///////////////////////// Dome Functions //////////////////////////////////////////////
 // =======================================================================================
 #pragma region DomeFunctions

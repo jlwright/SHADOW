@@ -1,4 +1,15 @@
 // =======================================================================================
+// ///////////////////////// Drive Variables /////////////////////////////////////////////
+// =======================================================================================
+#pragma region DriveVariables
+
+boolean isFootMotorStopped = true;
+int footDriveSpeed = 0;
+long previousFootMillis = millis();
+
+#pragma endregion
+
+// =======================================================================================
 // ///////////////////////// Mixing Function for R/C Mode ////////////////////////////////
 // =======================================================================================
 #pragma region R/CFunctions
@@ -128,6 +139,11 @@ void mixBHD(byte stickX, byte stickY, byte maxDriveSpeed) {
 // ///////////////////////// Drive Functions /////////////////////////////////////////////
 // =======================================================================================
 #pragma region DriveFunctions
+
+#if FOOT_CONTROLLER == 1
+Servo leftFootSignal;
+Servo rightFootSignal;
+#endif
 
 void stopFeet() {
   #if FOOT_CONTROLLER == 0

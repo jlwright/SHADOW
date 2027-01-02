@@ -1,4 +1,19 @@
 // =======================================================================================
+// ///////////////////////// Utility Arm Variables ///////////////////////////////////////
+// =======================================================================================
+#pragma region UtilityArmVariables
+
+int utilArmClosedPos = 0;
+int utilArmOpenPos = 140;
+boolean isUtilArmTopOpen = false;
+boolean isUtilArmBottomOpen = false;
+
+Servo UtilArmTopServo;
+Servo UtilArmBottomServo;
+
+#pragma endregion
+
+// =======================================================================================
 // ///////////////////////// Utility Arm Functions ///////////////////////////////////////
 // =======================================================================================
 #pragma region UtilityArmFunctions
